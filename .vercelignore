@@ -1,0 +1,6 @@
+node_modules
+.pgdata
+test
+.git
+web/node_modules
+web/src
