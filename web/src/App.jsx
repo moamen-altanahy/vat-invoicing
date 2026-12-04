@@ -42,9 +42,9 @@ function Invoices() {
   return (<div><h2>Invoices</h2><Err e={err} />
     <div className="row"><select value={status} onChange={(e) => setStatus(e.target.value)}><option value="">All</option><option value="draft">Draft</option><option value="issued">Issued</option><option value="void">Void</option></select>
       <a href="#/new"><button>New invoice</button></a></div>
-    <table><thead><tr><th>No.</th><th>Customer</th><th>Due</th><th className="n">Total</th><th className="n">Balance</th><th>State</th></tr></thead>
-      <tbody>{rows.map((r) => (<tr key={r.id}><td><a href={`#/invoice/${r.id}`}>{r.number || `Draft #${r.id}`}</a>{r.is_example && <Example />}</td>
-        <td>{r.customer_name}</td><td>{r.due_date}</td><td className="n">{money(r.total_cents)}</td><td className="n">{money(r.balance_cents)}</td><td><State s={r.payment_state} /></td></tr>))}</tbody></table></div>);
+    <table className="resp"><thead><tr><th>No.</th><th>Customer</th><th>Due</th><th className="n">Total</th><th className="n">Balance</th><th>State</th></tr></thead>
+      <tbody>{rows.map((r) => (<tr key={r.id}><td data-l="No." className="nowrap"><a href={`#/invoice/${r.id}`}>{r.number || `Draft #${r.id}`}</a>{r.is_example && <Example />}</td>
+        <td data-l="Customer">{r.customer_name}</td><td data-l="Due">{r.due_date}</td><td data-l="Total" className="n">{money(r.total_cents)}</td><td data-l="Balance" className="n">{money(r.balance_cents)}</td><td data-l="State"><State s={r.payment_state} /></td></tr>))}</tbody></table></div>);
 }
 
 function Detail({ id }) {
@@ -144,10 +144,20 @@ function Aging() {
   useEffect(() => { api(`/reports/aging?as_of=${asOf}`).then(setRep).catch((e) => setErr(e.message)); }, [asOf]);
   return (<div><h2>Accounts receivable aging</h2><Err e={err} />
     <div className="row">As of <input type="date" value={asOf} onChange={(e) => e.target.value && setAsOf(e.target.value)} /></div>
-    {rep && (rep.customers.length === 0 ? <div className="card">Nothing outstanding on this date.</div> : (<table><thead><tr><th>Customer</th>{BUCKETS.map((b) => <th key={b} className="n">{b === 'current' ? 'Not due' : `${b} days`}</th>)}<th className="n">Total</th><th className="n">Worst (days)</th></tr></thead>
+    {rep && (rep.customers.length === 0 ? <div className="card">Nothing outstanding on this date.</div> : (<><div className="scroll"><table><thead><tr><th>Customer</th>{BUCKETS.map((b) => <th key={b} className="n">{b === 'current' ? 'Not due' : `${b} days`}</th>)}<th className="n">Total</th><th className="n">Worst (days)</th></tr></thead>
       <tbody>{rep.customers.map((c) => (<React.Fragment key={c.customer_id}><tr><td><b>{c.customer_name}</b></td>{BUCKETS.map((b) => <td key={b} className="n">{c.buckets[b] ? money(c.buckets[b]) : '-'}</td>)}<td className="n"><b>{money(c.total_cents)}</b></td><td className="n">{c.max_days_overdue > 0 ? c.max_days_overdue : '-'}</td></tr>
-        {c.invoices.map((i) => (<tr key={i.id} className="sub"><td>&nbsp;&nbsp;<a href={`#/invoice/${i.id}`}>{i.number}</a> due {i.due_date}</td><td colSpan={5}>{i.days_overdue > 0 ? `${i.days_overdue} days overdue` : 'not due yet'}</td><td className="n">{money(i.balance_cents)}</td><td /></tr>))}</React.Fragment>))}
-        <tr><td><b>Total</b></td>{BUCKETS.map((b) => <td key={b} className="n"><b>{money(rep.totals[b])}</b></td>)}<td className="n"><b>{money(rep.totals.total)}</b></td><td /></tr></tbody></table>))}</div>);
+        {c.invoices.map((i) => (<tr key={i.id} className="sub"><td className="nowrap">&nbsp;&nbsp;<a href={`#/invoice/${i.id}`}>{i.number}</a> due {i.due_date}</td><td colSpan={5}>{i.days_overdue > 0 ? `${i.days_overdue} days overdue` : 'not due yet'}</td><td className="n">{money(i.balance_cents)}</td><td /></tr>))}</React.Fragment>))}
+        <tr><td><b>Total</b></td>{BUCKETS.map((b) => <td key={b} className="n"><b>{money(rep.totals[b])}</b></td>)}<td className="n"><b>{money(rep.totals.total)}</b></td><td /></tr></tbody></table></div>
+      <div className="mob">
+        {rep.customers.map((c) => (<div className="acard" key={c.customer_id}>
+          <div className="ahead"><b>{c.customer_name}</b><span>{money(c.total_cents)}</span></div>
+          {BUCKETS.filter((b) => c.buckets[b]).map((b) => (<div className="brow" key={b}><span>{b === 'current' ? 'Not due' : `${b} days`}</span><span>{money(c.buckets[b])}</span></div>))}
+          <div className="worst">{c.max_days_overdue > 0 ? `${c.max_days_overdue} days overdue` : 'not due yet'}</div>
+          {c.invoices.map((i) => (<div className="iline" key={i.id}><a href={`#/invoice/${i.id}`}>{i.number}</a><span>{i.days_overdue > 0 ? `${i.days_overdue}d` : 'not due'}</span><span>{money(i.balance_cents)}</span></div>))}
+        </div>))}
+        <div className="acard total"><div className="ahead"><b>Total</b><span>{money(rep.totals.total)}</span></div>
+          {BUCKETS.filter((b) => rep.totals[b]).map((b) => (<div className="brow" key={b}><span>{b === 'current' ? 'Not due' : `${b} days`}</span><span>{money(rep.totals[b])}</span></div>))}</div>
+      </div></>))}</div>);
 }
 
 export default function App() {

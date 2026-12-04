@@ -77,8 +77,10 @@ export function makeApp(pool) {
 
   const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'dist');
   if (fs.existsSync(dist)) {
+    app.use('/assets', express.static(path.join(dist, 'assets'), { maxAge: '1y', immutable: true }));
     app.use(express.static(dist, { index: false, maxAge: '1h' }));
-    app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html')));
+    // the page itself is never cached, so a new build is picked up on the next load
+    app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }));
   }
   app.use((err, req, res, next) => {
     if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
