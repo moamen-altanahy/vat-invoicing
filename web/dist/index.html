@@ -3,7 +3,7 @@
   <head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>VAT Invoicing</title>  <script type="module" crossorigin src="/assets/index-bAsG8n8g.js"></script>
   <link rel="stylesheet" crossorigin href="/assets/index-DmXTqZRg.css">
 </head>
-  <body><div id="root"></div><script id="upgrade-badge">(function(){
+  <body><div id="root"></div><style id="upgrade-badge-pad">body{padding-bottom:56px}</style><script id="upgrade-badge">(function(){
 if (window.__upgradeBadgeLoaded) return; window.__upgradeBadgeLoaded = true;
 var CFG = {"title": "What changed in this app", "sub": "Upgraded on four axes. Everything below is running in the app you are looking at.", "tests": "21 → 30", "axes": [{"title": "Error handling", "points": ["Every response carries a request id, and errors come back as one JSON shape.", "Wrong method, wrong content type and oversized bodies are 405, 415 and 413 instead of a crash.", "Database errors are mapped to 400 or 409 rather than a 500."]}, {"title": "Permissions and security", "points": ["Security headers on every response: nosniff, frame-deny, referrer-policy, HSTS.", "Request bodies are validated before they reach the database."]}, {"title": "Performance with larger data", "points": ["List endpoints take limit and offset and return X-Total-Count, so a client can page.", "Payments are joined in one grouped query instead of one query per invoice.", "Indexes on the columns the lists filter by."]}, {"title": "Reliable tests", "points": ["The suite grew from 21 to 30, covering the error envelope, paging, the payment totals and the headers."]}], "meta": "Checked on the live URL after the deploy."};
 var host = document.createElement('div');
