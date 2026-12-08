@@ -51,6 +51,12 @@ CREATE TABLE IF NOT EXISTS payments (
 );
 CREATE INDEX IF NOT EXISTS idx_invoices_customer ON invoices(customer_id);
 CREATE INDEX IF NOT EXISTS idx_payments_invoice ON payments(invoice_id);
+-- list and aging both filter by status and sort by date
+CREATE INDEX IF NOT EXISTS idx_invoices_status_issue ON invoices(status, issue_date);
+-- aging sums payments per invoice up to a date
+CREATE INDEX IF NOT EXISTS idx_payments_invoice_date ON payments(invoice_id, paid_date);
+-- items are always read in position order for one invoice
+CREATE INDEX IF NOT EXISTS idx_items_invoice_position ON invoice_items(invoice_id, position);
 -- rename the old flag on databases created before this version
 DO $$
 BEGIN

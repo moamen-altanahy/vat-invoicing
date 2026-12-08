@@ -121,3 +121,23 @@ previews/        screenshots and a generated PDF
 - تقرير أعمار الديون بيقسم المتأخرات: لسه مستحقش / ١-٣٠ / ٣١-٦٠ / ٦١-٩٠ / أكتر من ٩٠ يوم، لكل عميل وإجمالي. تقدر تختار أي تاريخ.
 - السجلات اللي بيبدأ بيها التطبيق وهمية ومعلّمة `is_example`، والـ PDF بتاعها مكتوب عليه إنها مش فاتورة حقيقية.
 - ده مش ربط مع منظومة الفاتورة الإلكترونية لمصلحة الضرائب. دي خطوة جاية لو عايز تكمّل، وتتأكد من الشروط الحالية بنفسك.
+
+## Reliability, security and scale
+
+- **Errors.** Every response carries `X-Request-ID`, and error bodies repeat it, so a report can be
+  traced to the server log. A wrong method on a known path answers `405` instead of a misleading
+  `404`; a body that is not JSON answers `415`; a body over 200 KB answers `413`; invalid JSON
+  answers `400`. PostgreSQL error codes are mapped to answers the caller can act on
+  (unique violation `409`, foreign key `409`, check violation `400`, serialization failure `503`).
+- **Security.** `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy: same-origin`, a restrictive `Permissions-Policy`, HSTS behind HTTPS, no
+  `X-Powered-By`, a 200 KB body limit, per-address write throttling, and an optional shared API
+  key (`API_KEY`).
+- **Scale.** The invoice list sums payments once in a grouped join instead of running a subquery
+  per row, so it stays linear as invoices grow. Lists accept `?limit=` and `?offset=` (capped at
+  500) and report the filtered total in `X-Total-Count`. Indexes cover `status + issue_date`,
+  `payments(invoice_id, paid_date)` and `invoice_items(invoice_id, position)`, which is what the
+  list and the aging report actually read.
+- **Tests.** 30 tests (`npm test`) cover the money maths, the invoice lifecycle, concurrent
+  numbering, the new headers, method and content-type answers, page limits, and that the list
+  agrees with the single-invoice read for every row.

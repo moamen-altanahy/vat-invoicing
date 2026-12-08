@@ -18,6 +18,11 @@ export async function setup() {
     const ct = r.headers.get('content-type') || '';
     return { status: r.status, body: ct.includes('json') ? await r.json() : Buffer.from(await r.arrayBuffer()), ct };
   };
+  // Raw call: keeps the status, headers and text, for tests about headers and limits.
+  const raw = async (method, url, { body, headers } = {}) => {
+    const r = await fetch(base + url, { method, headers: headers || {}, body });
+    return { status: r.status, headers: r.headers, text: await r.text() };
+  };
   const teardown = async () => { server.close(); await pool.end(); await emb.stop(); fs.rmSync(dir, { recursive: true, force: true }); };
-  return { pool, call, teardown };
+  return { pool, call, raw, teardown };
 }

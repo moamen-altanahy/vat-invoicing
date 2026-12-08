@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as svc from './service.js';
 import { renderInvoicePdf } from './pdf.js';
+import { requestId, securityHeaders, jsonOnly, paging, PG_ERRORS } from './hardening.js';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((r) => r !== undefined && res.json(r)).catch(next);
 const id = (req) => {
@@ -32,11 +33,26 @@ function writeThrottle(req, res, next) {
   next();
 }
 
+// Paths that exist, used to answer 405 for a wrong method instead of a misleading 404.
+const KNOWN_PATHS = [
+  /^\/health$/,
+  /^\/customers$/,
+  /^\/invoices$/,
+  /^\/invoices\/\d+$/,
+  /^\/invoices\/\d+\/(issue|void|payments|pdf)$/,
+  /^\/reports\/aging$/,
+];
+
 export function makeApp(pool) {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  app.use(requestId);
+  app.use(securityHeaders);
   app.use(express.json({ limit: '200kb' }));
   const api = express.Router();
+
+  api.use(jsonOnly);
 
   // Optional shared key: set API_KEY and send it as x-api-key. Off by default for local use.
   api.use((req, res, next) => {
@@ -52,9 +68,27 @@ export function makeApp(pool) {
       res.status(503).json({ ok: false, database: false, error: 'Database unavailable' });
     }
   });
-  api.get('/customers', wrap(() => svc.listCustomers(pool)));
+  api.get('/customers', wrap(async (req, res) => {
+    const { limit, offset } = paging(req);
+    const all = await svc.listCustomers(pool);
+    res.setHeader('X-Total-Count', String(all.length));
+    return limit === null ? all : all.slice(offset, offset + limit);
+  }));
   api.post('/customers', wrap(async (req, res) => { res.status(201); return svc.createCustomer(pool, req.body); }));
-  api.get('/invoices', wrap((req) => svc.listInvoices(pool, { status: req.query.status, customer_id: req.query.customer_id ? Number(req.query.customer_id) : undefined }, req.query.as_of)));
+  api.get('/invoices', wrap(async (req, res) => {
+    const { limit, offset } = paging(req);
+    const filters = {
+      status: req.query.status || undefined,
+      customer_id: req.query.customer_id ? Number(req.query.customer_id) : undefined,
+      limit,
+      offset,
+    };
+    if (filters.customer_id !== undefined && !Number.isInteger(filters.customer_id)) throw new svc.HttpError(400, 'customer_id must be a number');
+    if (filters.status && !['draft', 'issued', 'void'].includes(filters.status)) throw new svc.HttpError(400, 'status must be draft, issued or void');
+    const rows = await svc.listInvoices(pool, filters, req.query.as_of);
+    if (limit !== null || offset > 0) res.setHeader('X-Total-Count', String(await svc.countInvoices(pool, filters)));
+    return rows;
+  }));
   api.post('/invoices', wrap(async (req, res) => { res.status(201); return svc.createInvoice(pool, req.body); }));
   api.get('/invoices/:id', wrap((req) => svc.getInvoice(pool, id(req), req.query.as_of)));
   api.put('/invoices/:id', wrap((req) => svc.updateDraft(pool, id(req), req.body)));
@@ -72,7 +106,13 @@ export function makeApp(pool) {
     } catch (e) { next(e); }
   });
   api.get('/reports/aging', wrap((req) => svc.agingReport(pool, req.query.as_of)));
-  api.use((req, res) => res.status(404).json({ error: 'Not found' }));
+  api.use((req, res) => {
+    const path = req.path.replace(/\/$/, '') || '/';
+    if (KNOWN_PATHS.some((re) => re.test(path))) {
+      return res.status(405).set('Allow', 'GET, POST, PUT, PATCH, DELETE').json({ error: `Method ${req.method} not allowed on ${path}` });
+    }
+    return res.status(404).json({ error: 'Not found' });
+  });
   app.use('/api', api);
 
   const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'dist');
@@ -83,11 +123,14 @@ export function makeApp(pool) {
     app.get(/^\/(?!api).*/, (req, res) => res.sendFile(path.join(dist, 'index.html'), { headers: { 'Cache-Control': 'no-cache' } }));
   }
   app.use((err, req, res, next) => {
-    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
-    if (err.status) return res.status(err.status).json({ error: err.message });
-    if (err.code === '22P02' || err.code === '22007' || err.code === '22008') return res.status(400).json({ error: 'Invalid value' });
-    console.error(err);
-    res.status(500).json({ error: 'Internal error' });
+    const id = req.id || null;
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON', request_id: id });
+    if (err.type === 'entity.too.large') return res.status(413).json({ error: 'Request body is too large', request_id: id });
+    if (err.status) return res.status(err.status).json({ error: err.message, request_id: id });
+    const mapped = PG_ERRORS[err.code];
+    if (mapped) return res.status(mapped[0]).json({ error: mapped[1], request_id: id });
+    console.error(`[${id}]`, err);
+    res.status(500).json({ error: 'Internal error', request_id: id });
   });
   return app;
 }

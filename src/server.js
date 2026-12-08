@@ -14,3 +14,6 @@ await migrate(pool);
 const server = makeApp(pool).listen(port, () => console.log(`Invoicing app on http://localhost:${port}`));
 const shutdown = async () => { server.close(); await pool.end(); if (embedded) await embedded.stop(); process.exit(0); };
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
+// A rejected promise used to take the process down silently; log it and keep serving.
+process.on('unhandledRejection', (e) => console.error('unhandled rejection:', e));
+process.on('uncaughtException', (e) => console.error('uncaught exception:', e));

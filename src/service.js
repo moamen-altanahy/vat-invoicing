@@ -176,19 +176,35 @@ export async function getInvoice(pool, id, asOf = today()) {
   return inv;
 }
 
-export async function listInvoices(pool, { status, customer_id } = {}, asOf = today()) {
+const INVOICE_FILTER = `WHERE ($1::text IS NULL OR i.status=$1) AND ($2::int IS NULL OR i.customer_id=$2)`;
+
+// One pass instead of one subquery per row: payments are summed once in a grouped
+// join, so the list stays linear as invoices and payments grow.
+export async function listInvoices(pool, { status, customer_id, limit = null, offset = 0 } = {}, asOf = today()) {
   const { rows } = await pool.query(
     `SELECT i.id, i.number, i.status, i.issue_date, i.due_date, i.total_cents, i.is_example,
             c.name AS customer_name, i.customer_id,
-            COALESCE((SELECT SUM(amount_cents) FROM payments p WHERE p.invoice_id=i.id),0) AS paid_cents
-     FROM invoices i JOIN customers c ON c.id=i.customer_id
-     WHERE ($1::text IS NULL OR i.status=$1) AND ($2::int IS NULL OR i.customer_id=$2)
-     ORDER BY i.issue_date DESC, i.id DESC`, [status ?? null, customer_id ?? null]);
+            COALESCE(p.paid_cents,0) AS paid_cents
+     FROM invoices i
+     JOIN customers c ON c.id=i.customer_id
+     LEFT JOIN (SELECT invoice_id, SUM(amount_cents) AS paid_cents FROM payments GROUP BY invoice_id) p
+            ON p.invoice_id = i.id
+     ${INVOICE_FILTER}
+     ORDER BY i.issue_date DESC, i.id DESC
+     LIMIT $3 OFFSET $4`, [status ?? null, customer_id ?? null, limit, offset]);
   return rows.map((r) => {
     r.balance_cents = r.status === 'issued' ? r.total_cents - r.paid_cents : 0;
     r.payment_state = paymentState(r, asOf);
     return r;
   });
+}
+
+// Total for the current filter, so a paged list can say how much it is out of.
+export async function countInvoices(pool, { status, customer_id } = {}) {
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS total FROM invoices i ${INVOICE_FILTER}`,
+    [status ?? null, customer_id ?? null]);
+  return rows[0].total;
 }
 
 export const BUCKETS = ['current', '1-30', '31-60', '61-90', '90+'];
