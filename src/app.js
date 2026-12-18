@@ -5,6 +5,12 @@ import { fileURLToPath } from 'node:url';
 import * as svc from './service.js';
 import { renderInvoicePdf } from './pdf.js';
 import { requestId, securityHeaders, jsonOnly, paging, PG_ERRORS } from './hardening.js';
+import { createRequire } from 'node:module';
+
+// Operations kit: /health, /status, /status.json and the internal error sink (see ops/kit_node.cjs).
+const require = createRequire(import.meta.url);
+const kit = require('../ops/kit_node.cjs');
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res)).then((r) => r !== undefined && res.json(r)).catch(next);
 const id = (req) => {
@@ -113,6 +119,13 @@ export function makeApp(pool) {
     }
     return res.status(404).json({ error: 'Not found' });
   });
+  // The operations routes go before the API router so /api/errors is not caught by its 404.
+  kit.installExpress(app, {
+    appName: 'VAT Invoicing',
+    dbCheck: () => pool.query('SELECT 1'),
+    statusFile: path.join(ROOT, 'status.json'),
+  });
+
   app.use('/api', api);
 
   const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'dist');

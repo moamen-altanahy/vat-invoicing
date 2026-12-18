@@ -6,7 +6,11 @@
     "start": "node src/server.js",
     "seed": "node scripts/seed.js",
     "build:web": "cd web && npm install && npm run build",
-    "test": "node --test --test-concurrency=1 \"test/*.test.js\""
+    "test": "node --test --test-concurrency=1 \"test/*.test.js\"",
+    "test:ci": "node scripts/test-run.mjs 'test/*.test.js'",
+    "test:e2e": "node tests/e2e.mjs",
+    "load": "node scripts/load-test.mjs",
+    "status": "node scripts/status-report.mjs"
   },
   "keywords": [],
   "author": "",

@@ -1,0 +1,9 @@
+{
+  "items": [
+    "A production status page at /status, fed by the CI run that built the deployment.",
+    "A dependency-aware health check at /health that answers 200 without a login.",
+    "Structured JSON access logs carrying the request id that also appears in error answers.",
+    "An internal error sink: browser errors land in /api/errors and are summarised at /api/errors/summary.",
+    "CI on GitHub Actions: tests with coverage, end-to-end checks, a load test with a p95 budget, then the status numbers committed back."
+  ]
+}

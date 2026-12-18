@@ -12,7 +12,8 @@ export async function setup() {
   const pool = makePool(emb.url);
   await migrate(pool);
   const server = makeApp(pool).listen(0);
-  const base = `http://localhost:${server.address().port}/api`;
+  const root = `http://localhost:${server.address().port}`;
+  const base = `${root}/api`;
   const call = async (method, url, body) => {
     const r = await fetch(base + url, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     const ct = r.headers.get('content-type') || '';
@@ -24,5 +25,5 @@ export async function setup() {
     return { status: r.status, headers: r.headers, text: await r.text() };
   };
   const teardown = async () => { server.close(); await pool.end(); await emb.stop(); fs.rmSync(dir, { recursive: true, force: true }); };
-  return { pool, call, raw, teardown };
+  return { pool, call, raw, root, teardown };
 }
