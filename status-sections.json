@@ -1,0 +1,35 @@
+{
+  "docs": {
+    "architecture": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/ARCHITECTURE.md",
+    "decisions": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/DECISIONS.md",
+    "runbook": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/RUNBOOK.md",
+    "caseStudy": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/CASE-STUDY.md",
+    "ci": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/.github/workflows/ci.yml",
+    "loadTest": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/scripts/load-test.mjs"
+  },
+  "security": {
+    "audit": null,
+    "note": "No audit-log table yet on this project: writes are logged as JSON lines with the request id, but there is no row per change. Pending.",
+    "rateLimit": "per client, from the environment (RATE_LIMIT / WRITE_LIMIT_PER_HOUR)",
+    "evidence": [
+      {
+        "label": "docs/DECISIONS.md",
+        "href": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/DECISIONS.md"
+      }
+    ]
+  },
+  "seed": {
+    "script": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/scripts/seed.js",
+    "label": "customers, invoices, payments"
+  },
+  "staging": {},
+  "monitoring": {},
+  "demo": {
+    "validation": {
+      "method": "POST",
+      "path": "/api/invoices",
+      "body": {}
+    }
+  },
+  "p95BudgetMs": 2000
+}
