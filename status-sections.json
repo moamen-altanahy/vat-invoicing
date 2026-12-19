@@ -5,7 +5,8 @@
     "runbook": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/RUNBOOK.md",
     "caseStudy": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/CASE-STUDY.md",
     "ci": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/.github/workflows/ci.yml",
-    "loadTest": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/scripts/load-test.mjs"
+    "loadTest": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/scripts/load-test.mjs",
+    "api": "https://vat-invoicing.vercel.app/docs"
   },
   "security": {
     "audit": null,
@@ -33,5 +34,27 @@
       "body": {}
     }
   },
-  "p95BudgetMs": 2000
+  "p95BudgetMs": 2000,
+  "data": {
+    "engine": "PostgreSQL",
+    "detail": "Customers, invoices, invoice lines and payments are PostgreSQL rows; the receivables aging report and the dashboard are queries against that database, not figures held in the page.",
+    "api": "/api",
+    "evidence": [
+      {
+        "label": "architecture",
+        "href": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/ARCHITECTURE.md"
+      },
+      {
+        "label": "API docs",
+        "href": "https://vat-invoicing.vercel.app/docs"
+      }
+    ]
+  },
+  "performance": {
+    "indexes": "8 database indexes on the read paths (invoices by customer, payments by invoice, invoices by status and due date)",
+    "cache": "cache headers on the read endpoints, computed aging report reused within a request"
+  },
+  "media": {
+    "caseStudy": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/CASE-STUDY.md"
+  }
 }
