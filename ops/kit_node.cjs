@@ -221,6 +221,10 @@ async function handleRaw(req, res, opts) {
     res.statusCode = status;
     res.setHeader('Content-Type', type || 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
+    // The same two headers the rest of the app sends: a browser must not sniff the type, and every
+    // answer carries the id that ties it to its log line.
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Request-ID', rid);
     res.end(typeof body === 'string' ? body : JSON.stringify(body));
     return true;
   };
@@ -232,6 +236,12 @@ async function handleRaw(req, res, opts) {
     const { ok, body } = await healthBody(o);
     body.request_id = rid;
     return send(ok ? 200 : 503, body);
+  }
+  if (p === '/demo/rollback') {
+    if (typeof o.demoTxn !== 'function') return send(501, { error: 'this project has no rollback probe wired yet',
+      note: 'the page only offers this button where the probe exists' });
+    try { return send(200, await o.demoTxn()); }
+    catch (e) { return send(500, { error: String((e && e.message) || e) }); }
   }
   if (p === '/demo/limited') return demoLimited(req, res, send);
   if (p === '/demo/forbidden') return demoForbidden(req, res, send);
