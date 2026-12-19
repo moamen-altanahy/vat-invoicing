@@ -120,6 +120,12 @@ function errorSummary(file) {
 
 function installExpress(app, opts) {
   const o = opts || {};
+  if (typeof o.demoTxn === 'function') {
+    app.post('/demo/rollback', async (req, res) => {
+      try { res.json(await o.demoTxn()); }
+      catch (e) { res.status(500).json({ error: String((e && e.message) || e) }); }
+    });
+  }
   // One JSON access-log line per request, carrying the request id the app already sets.
   app.use((req, res, next) => {
     const started = process.hrtime.bigint();

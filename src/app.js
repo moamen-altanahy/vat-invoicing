@@ -1,3 +1,4 @@
+import { rollbackProbe } from './demo-probe.js';
 import express from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -124,6 +125,7 @@ export function makeApp(pool) {
     appName: 'VAT Invoicing',
     dbCheck: () => pool.query('SELECT 1'),
     statusFile: path.join(ROOT, 'status.json'),
+    demoTxn: () => rollbackProbe(pool),
   });
 
   app.use('/api', api);

@@ -40,6 +40,10 @@
     "permission": {
       "method": "GET",
       "path": "/demo/forbidden"
+    },
+    "rollback": {
+      "method": "POST",
+      "path": "/demo/rollback"
     }
   },
   "p95BudgetMs": 2000,
