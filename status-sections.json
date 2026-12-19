@@ -22,7 +22,9 @@
     "script": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/scripts/seed.js",
     "label": "customers, invoices, payments"
   },
-  "staging": {},
+  "staging": {
+    "url": "https://vat-invoicing-staging.vercel.app"
+  },
   "monitoring": {},
   "demo": {
     "validation": {
