@@ -50,7 +50,7 @@ costs realism and removes a real liability.
 ## What is deliberately not there
 
 No accounts and no multi-user roles: one business, one book, protected by a write budget rather than a login wall. No
-stored aging table. No restore drill recorded, and no staging deployment with its own database.
+stored aging table. A restore drill runs (scripts/restore-drill.mjs) and its report is committed at `docs/restore-drill.json`: 5 tables and 3 rows matched after restoring a backup into a scratch database.
 
 ---
 

@@ -47,6 +47,6 @@ contradiction.
 
 ## Limits of the free tier
 
-- No restore drill recorded.
-- No staging deployment with its own database.
+- A restore drill runs and its report is committed: `scripts/restore-drill.mjs` restores a backup into a scratch database and compares every table's row count; the last run compared 5 tables and 3 rows and they matched (`docs/restore-drill.json`).
+- Staging is a second deployment of the same code with its own database, at https://vat-invoicing-staging.vercel.app.
 - The write budget is per instance.

@@ -56,7 +56,7 @@ requests) and writes `status.json`. The committed run records 46 tests passed, 0
 
 ## Known limits
 
-- No database restore drill recorded.
+- A restore drill runs (scripts/restore-drill.mjs) and its report is committed at `docs/restore-drill.json`: 5 tables and 3 rows matched after restoring a backup into a scratch database.
 - The example records are fictional by design and flagged in the data and in the PDF; a stranger must not mistake them for
   real invoices.
-- No staging deployment with its own database.
+- Staging is a second deployment of the same code with its own database, at https://vat-invoicing-staging.vercel.app.
