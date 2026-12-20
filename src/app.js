@@ -140,6 +140,13 @@ export function makeApp(pool) {
     return fs.createReadStream(video).pipe(res);
   });
 
+  // Every other /demo path is not a route. Without this the SPA catch-all below answers the app
+  // shell at 200 for a link that does nothing, which is how /demo and /demo/audit looked alive.
+  app.use('/demo', (req, res) => res.status(404).json({
+    error: 'no such demo route',
+    available: ['/demo/video', '/demo/limited', '/demo/forbidden', '/demo/rollback'],
+  }));
+
   app.use('/api', api);
 
   const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'dist');
