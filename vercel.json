@@ -9,7 +9,8 @@
           "assets/**",
           "web/dist/**",
           "status.json",
-          "ops/**"
+          "ops/**",
+          "docs/walkthrough-video.mp4"
         ]
       }
     }

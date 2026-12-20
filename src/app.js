@@ -128,6 +128,18 @@ export function makeApp(pool) {
     demoTxn: () => rollbackProbe(pool),
   });
 
+  // A recording is served from this project, and its absence is a JSON 404 - never the SPA page at
+  // 200, which looks like a working link and shows nothing.
+  app.get('/demo/video', (req, res) => {
+    const video = path.join(ROOT, 'docs', 'walkthrough-video.mp4');
+    if (!fs.existsSync(video)) {
+      return res.status(404).json({ error: 'no recording for this project yet', expected: 'docs/walkthrough-video.mp4' });
+    }
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return fs.createReadStream(video).pipe(res);
+  });
+
   app.use('/api', api);
 
   const dist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'web', 'dist');
