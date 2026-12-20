@@ -16,6 +16,14 @@
       {
         "label": "docs/DECISIONS.md",
         "href": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/DECISIONS.md"
+      },
+      {
+        "label": "GET /demo/limited",
+        "href": "https://vat-invoicing.vercel.app/demo/limited"
+      },
+      {
+        "label": "GET /demo/forbidden",
+        "href": "https://vat-invoicing.vercel.app/demo/forbidden"
       }
     ]
   },
