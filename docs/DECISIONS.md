@@ -1,43 +1,52 @@
-# Technical decisions — VAT Invoicing and Receivables Aging
+# Technical decisions — VAT invoicing
 
-Each decision below is the one the running deployment actually takes, with the reason and the cost.
+## D-001 — Money in integer piasters, VAT rounded once, half-up
 
-## 1. Status numbers are generated files
+**Chosen.** Amounts are integers in piasters; VAT is 14% of the subtotal rounded half-up to the piaster.
+**Rejected.** Floats, or rounding per line and summing afterwards.
+**Why.** A float invoice total and a float VAT amount disagree by a piaster an accountant will find, and rounding per line
+then summing gives a different total from rounding the total.
+**Cost.** Every boundary converts, and a change in the rounding rule changes historical totals.
 
-`status.json` is written by CI from the runner's own output and committed back with `[skip ci]`. A number
-typed into the page would be a claim; this is a measurement. The committed copy says `"generated": false`
-until a real run replaces it, so an unmeasured deployment is visible as one.
+## D-002 — The lifecycle is enforced on the server
 
-## 2. One operations surface for every project
+**Chosen.** `draft` can be edited and deleted; `issue` assigns the number and locks it; `void` is refused when a payment
+exists; overpaying is refused.
+**Rejected.** Letting the client decide what is editable.
+**Why.** An invoice number is a legal artefact; once issued it cannot change, and a voided invoice with a payment is a
+contradiction.
+**Cost.** Corrections after issue require a void plus a new invoice, which is slower and is the point.
 
-`/health`, `/status`, `/status.json`, `/api/errors` and `/api/errors/summary` are the same shape in every
-project of the set, so a monitor, a load test and a reviewer only have to learn them once.
+## D-003 — The aging report is as-of, not now
 
-## 3. The access log is JSON lines on stdout
+**Chosen.** `GET /reports/aging?as_of=` recomputes buckets from invoices, terms and payments dated on or before that date.
+**Rejected.** A stored aging table refreshed nightly.
+**Why.** A month-end report has to be reproducible months later; a stored table answers only for today.
+**Cost.** Each report run does the arithmetic over the open invoices.
 
-One object per request with the request id, method, path, status and duration. Any collector reads it
-without a parser, and the request id matches the one the user sees in an error message.
+## D-004 — Example records are flagged in the data and on the PDF
 
-## 4. Error tracking is internal
+**Chosen.** Seeded customers and invoices carry `is_example`, and their PDFs print "EXAMPLE RECORD - NOT A REAL INVOICE".
+**Rejected.** Seeding realistic-looking invoices with no marking.
+**Why.** An invoicing app that shows a fake invoice looking real is a liability the moment someone forwards the PDF.
+**Cost.** The demo data looks less convincing, which is the correct trade.
 
-The browser posts uncaught errors to `POST /api/errors`; the row keeps the message, stack, url, user agent
-and request id. The summary endpoint reports the count and the last few. No third-party account is needed
-and none is assumed, so the tracking works on any host.
+## D-005 — One public instance with a write budget
 
-## 5. Rate limits are configuration
+**Chosen.** A request from one address can make a limited number of changes per hour, configured by the environment.
+**Rejected.** No limit, or an account system with logins for a demo.
+**Why.** The live link is public; without a budget one script can fill the database.
+**Cost.** A visitor who explores quickly can hit the limit, and the counter is per instance.
 
-The limit and window come from the environment (`RATE_LIMIT`, `WRITE_LIMIT_PER_HOUR`), so the CI run can
-raise them and the login and write routes keep their own tighter budgets.
+## D-006 — Numbers on the status page come from the run
 
-## 6. Money is stored as integer piasters
+**Chosen.** `status.json` is written from the test, e2e and load outputs.
+**Rejected.** Typed numbers.
+**Why.** The page must describe the deployed code.
+**Cost.** CI needs write permission, and the commit carrying the numbers deploys.
 
 ## Limits of the free tier
 
-- Vercel functions are stateless: rate limiting is per instance, so a limit is a per-instance budget, not a global one.
-- The free Postgres tier sleeps when idle; the first request after a pause can take a second or two, which the /health check reports as a slow but healthy database.
-
-## What is deliberately not here
-
-- No background worker, queue or cron that the hosting plan does not provide.
-- No claim of a global rate limit where the host runs several stateless instances.
-- No customer data, no real personal data and no shared credentials in the seed.
+- No restore drill recorded.
+- No staging deployment with its own database.
+- The write budget is per instance.

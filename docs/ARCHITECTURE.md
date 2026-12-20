@@ -1,52 +1,62 @@
-# Architecture — VAT Invoicing and Receivables Aging
+# Architecture — VAT invoicing and receivables aging
 
-فوترة ضريبة القيمة المضافة وأعمار الديون
+**What it is.** Invoicing for an Egyptian business: customers with payment terms, invoices with 14% VAT, PDF output with
+Arabic names, partial payments, and an aging report that shows who is overdue and by how many days. Money is stored as
+integer piasters, never floats. The starting records are fictional and flagged `is_example`, and every PDF for them says
+"EXAMPLE RECORD - NOT A REAL INVOICE".
 
-## What it does
+**Live.** https://vat-invoicing.vercel.app · **Code.** https://github.com/moamen-altanahy/vat-invoicing
 
-Issues Egyptian VAT invoices at 14%, tracks partial payments, renders an Arabic PDF and reports receivables aging by bucket.
+## Components
 
-## Shape
+| Layer | Technology | Why |
+| --- | --- | --- |
+| API | Node 22, Express (`src/app.js`), one serverless entry (`api/index.js`) | the lifecycle rules are the product and belong on the server |
+| Data | PostgreSQL | the invoice number sequence, the payment rows and the aging query need a database |
+| PDF | PDFKit | an invoice PDF with Arabic customer names has to render, not approximate |
+| Frontend | React (Vite) under `web/` | a small client over the JSON API |
+| Hardening | request id, security headers, a per-address write budget, audit rows | one place for what every route needs |
 
-- Runtime: Node.js 22, Express 5, PostgreSQL
-- Entry points: src/server.js (local server), api/index.js (Vercel function), web/ (React UI)
-- Data: PostgreSQL: customers, invoices, invoice_items, payments; amounts stored in piasters (integers)
-- Operations endpoints added by the production kit: `GET /health`, `GET /status`, `GET /status.json`,
-  `POST /api/errors`, `GET /api/errors/summary`.
+## Invoice lifecycle
 
-## Request path
+```
+draft  -> issued (gets INV-2026-0001, locked)  -> void (only when there are no payments)
+draft  -> deleted (only while draft)
+issued -> payments (partial allowed, overpaying refused, full payment marks it paid)
+```
 
-1. A request arrives with (or is given) an `X-Request-ID`. Every response carries it back.
-2. Security headers are set once, in one place, before any route runs.
-3. Writes pass a per-client rate limit whose budget comes from the environment, so CI can raise it.
-4. The route validates its input, runs its query or transaction, and answers JSON.
-5. The access log writes one JSON object per line: timestamp, level, request id, method, path, status, duration.
-6. An unexpected failure answers a JSON error with the request id and logs the stack under the same id, so a
-   user's screenshot can be traced to one log line.
+VAT is 14% on the invoice subtotal, rounded half-up to the piaster. The aging report can be run as of any date and
+ignores payments dated after that date, so a past month-end report can be reproduced.
+
+## Data model
+
+| Table | Carries |
+| --- | --- |
+| `customers` | name, terms (due date = issue date + terms, or an explicit date), `is_example` |
+| `invoices` | number, status, issue and due dates, subtotal, VAT, total in piasters, `is_example` |
+| `invoice_lines` | description, quantity, unit price, line total |
+| `payments` | date, amount in piasters, method |
+| `audit_log` | every write, with the request id |
+
+Invariants: a draft can be edited, an issued invoice cannot; voiding is refused when a payment exists; a payment larger
+than the balance is refused; the aging buckets come from the invoice date, the terms and the payments as of the chosen
+date.
 
 ## Routes
 
-- `GET /api/customers`
-- `POST /api/customers`
-- `GET /api/invoices`
-- `POST /api/invoices`
-- `POST /api/invoices/:id/issue`
-- `POST /api/invoices/:id/payments`
-- `GET /api/invoices/:id/pdf`
-- `GET /api/reports/aging`
+- `GET /health`, `GET|POST /customers`, `GET|POST /invoices`, `GET|PUT|DELETE /invoices/:id`
+- `POST /invoices/:id/issue`, `POST /invoices/:id/void`, `POST /invoices/:id/payments`, `GET /invoices/:id/pdf`
+- `GET /reports/aging`
 
-## Where the numbers on /status come from
+## Where the numbers on the status page come from
 
-`.github/workflows/ci.yml` runs the test suite with coverage, starts the app, runs the end-to-end checks and
-the load test, then `scripts/status-report.mjs` (or `status_report.py`) writes `status.json` from those
-outputs and commits it back with `[skip ci]`. The deployed app serves that file at `/status.json` and renders
-it at `/status`. No number on that page is typed by hand.
+CI runs the unit and API tests with coverage, runs the end-to-end script against the started app, runs the load test (200
+requests) and writes `status.json`. The committed run records 46 tests passed, 0 failed, coverage of 94.65% statements
+(81.85% branches) and a p95 of 18.8 ms over 200 requests with 0 errors.
 
-## Health
+## Known limits
 
-`/health` checks the dependencies the app cannot work without (the database, and the cache where there is
-one) and answers 200 when they respond, 503 when one does not. It never needs a login, so a monitor can call it.
-
-## Limits of the free tier
-
-See `docs/DECISIONS.md`, section "Limits of the free tier".
+- No database restore drill recorded.
+- The example records are fictional by design and flagged in the data and in the PDF; a stranger must not mistake them for
+  real invoices.
+- No staging deployment with its own database.

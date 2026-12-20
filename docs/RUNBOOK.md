@@ -1,48 +1,71 @@
-# Runbook — VAT Invoicing and Receivables Aging
+# Runbook — VAT invoicing and aging
 
-## Run it locally
+## 1. Check the service
+
+```bash
+curl -s https://vat-invoicing.vercel.app/health | jq .
+curl -s "https://vat-invoicing.vercel.app/reports/aging?as_of=$(date +%F)" | jq '.total_outstanding'
+```
+
+`/health` checks the database. The aging endpoint with today's date is the quickest read of the business state.
+
+## 2. Run it locally
 
 ```bash
 npm ci
-node src/server.js
+export DATABASE_URL="postgresql://user:pass@host/db"
+npm run migrate && npm run seed     # schema, then the fictional example records
+npm run dev                         # API on :3000, React app on :5173
 ```
 
-Then open http://127.0.0.1:3000/health — it answers `{"status":"ok"}` when the database is reachable.
-
-## Environment
+## 3. Environment
 
 | Variable | Meaning |
 | --- | --- |
-| `PORT` | Port the app listens on |
-| `DATABASE_URL` | Database connection string where the project uses a server |
-| `RATE_LIMIT` / `WRITE_LIMIT_PER_HOUR` | Per-client request budgets |
-| `GIT_COMMIT` | Commit shown on `/health`; CI sets it |
-| `APP_VERSION` | Version shown on `/health` |
+| `DATABASE_URL` | Postgres connection string, required |
+| `WRITE_LIMIT_PER_HOUR` | changes allowed per address per hour |
+| `API_KEY` | when set, write routes require the `x-api-key` header |
+| `APP_VERSION` | reported on `/health` |
 
-## Tests
+## 4. Tests, the way CI runs them
 
 ```bash
-node scripts/test-run.mjs test/*.test.js
-node scripts/load-test.mjs        # p95 against a running copy
+npm test                       # unit and API tests with coverage
+node tests/e2e.mjs             # end-to-end against a running app
+node scripts/load-test.mjs     # 200 requests
+node scripts/status-report.mjs # writes status.json
 ```
 
-## Deploy
+## 5. Deploy
 
-Push to `main`; CI runs the suite, writes `status.json`, commits it back, and the host deploys that commit.
-Push to `staging` for the second deployment with its own data.
+Push to `main`; Vercel deploys `api/index.js` and the React build. `DATABASE_URL` and the limits come from the project
+settings.
 
-## Rollback
+## 6. Rollback
 
-Revert the bad commit on `main` and push. The host redeploys the previous commit; `status.json` follows it,
-so the status page always describes the code that is serving.
+Revert the commit and push. Invoices live in Postgres and the schema is created by migrations; a code rollback does not
+roll back data, so an invoice issued by the bad version keeps its number.
 
-## Restore from backup
+## 7. Backup and restore
 
-The database is Postgres: `pg_dump` the database, then `pg_restore --no-owner` into a fresh one. `node scripts/backup-restore-drill.mjs` performs that dump and restore into a scratch database and compares row counts table by table, which is the check that the backup is real.
+```bash
+pg_dump "$DATABASE_URL" -Fc > vat-$(date +%F).dump
+pg_restore -d "$DATABASE_URL" --clean --if-exists vat-$(date +%F).dump
+```
 
-## When something looks wrong
+No drill result is recorded in `status.json` for this project; the export is the only backup that exists.
 
-1. `curl -s <url>/health` — 503 means a dependency is down; the body names which one.
-2. `<url>/status` — the numbers from the last CI run, including the run link.
-3. Grep the log for the request id the user reported: `requestId=<id>`.
-4. `curl -s <url>/api/errors/summary` — the last client-side errors with their request ids.
+## 8. When something looks wrong
+
+1. `GET /health` — the database check.
+2. `GET /invoices?status=issued` — the open invoices and their balances.
+3. `GET /reports/aging?as_of=` — the same numbers the report page shows, for one date.
+4. Take the request id from the response headers and grep the logs.
+
+| Symptom | Likely cause | What to do |
+| --- | --- | --- |
+| Cannot edit an invoice | it is issued, not draft | void it (if unpaid) and issue a new one |
+| Void refused | a payment exists | reverse the payment first |
+| Payment refused | it exceeds the balance | check the balance; overpayment is refused by design |
+| `429` on a write | the per-address budget | wait; raise it only for a test run |
+| PDF shows "EXAMPLE RECORD" | the invoice is seeded demo data | expected; create a real invoice for a clean PDF |
