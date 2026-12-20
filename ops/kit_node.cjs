@@ -62,7 +62,7 @@ async function healthBody(opts) {
       status: ok ? 'ok' : 'degraded',
       app: opts.appName || 'app',
       version: opts.version || process.env.APP_VERSION || '1.2.0',
-      commit: String(process.env.GIT_COMMIT || process.env.VERCEL_GIT_COMMIT_SHA || 'dev').slice(0, 12),
+      commit: String(process.env.VERCEL_GIT_COMMIT_SHA || process.env.GIT_COMMIT || 'dev').slice(0, 12),
       uptimeSeconds: Math.round((Date.now() - STARTED_AT) / 1000),
       checks,
     },
