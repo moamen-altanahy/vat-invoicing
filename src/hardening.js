@@ -9,6 +9,10 @@ export function requestId(req, res, next) {
 }
 
 export function securityHeaders(req, res, next) {
+  // The page is a built bundle served from this origin, so nothing outside it is allowed. Inline
+  // script is permitted because the built index.html carries one inline block; a strict policy that
+  // blocks it would break the page, and a policy nobody can keep is worse than an honest one.
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'same-origin');
