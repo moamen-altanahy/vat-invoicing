@@ -1,29 +1,40 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-19T00:22:01.355Z",
-  "commit": "bc13b076890db30a52056133b83b5f0ce01a6042",
+  "generatedAt": "2026-12-20T01:14:58.505Z",
+  "commit": "a8a846b0753b2d8577bb1ec273c6fc10d5e3a184",
   "branch": "main",
-  "runId": "50417439771",
-  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/50417439771",
+  "runId": "50563784945",
+  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/50563784945",
   "tests": {
     "unit": 36,
     "integration": 0,
     "e2e": 10,
+    "skipped": 0,
     "total": 46,
     "passed": 46,
-    "failed": 0
+    "failed": 0,
+    "valid": true
   },
   "coverage": {
-    "statements": 94.65,
-    "branches": 81.85,
-    "functions": 94.11,
-    "lines": 94.65
+    "statements": 90.85,
+    "branches": 81.92,
+    "functions": 90.56,
+    "lines": 90.85
   },
   "load": {
-    "p95Ms": 18.8,
+    "p95Ms": 20.9,
     "requests": 200,
     "errors": 0,
     "rateLimited": 0
+  },
+  "audit": {
+    "tool": "npm audit",
+    "critical": 0,
+    "high": 0,
+    "moderate": 0,
+    "low": 0,
+    "total": 0,
+    "at": "2026-12-20"
   },
   "whatsNew": [
     "A production status page at /status, fed by the CI run that built the deployment.",
