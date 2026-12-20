@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "source": "postgres://postgres:***@localhost:54353/vatdrill",
+  "startedAt": "2026-12-20T00:04:33.883Z",
+  "tables": {
+    "customers": 2,
+    "invoice_counters": 0,
+    "invoice_items": 0,
+    "invoices": 1,
+    "payments": 0
+  },
+  "restored": {
+    "customers": 2,
+    "invoice_counters": 0,
+    "invoice_items": 0,
+    "invoices": 1,
+    "payments": 0
+  },
+  "rows": 3,
+  "summary": "backup and restore drill run 2026-12-20T00:04:33.883Z: 5 tables and 3 rows exported from the live database and re-imported into a scratch database built from the same schema, row counts identical",
+  "database": "vatdrill",
+  "finishedAt": "2026-12-20T00:04:33.988Z"
+}
