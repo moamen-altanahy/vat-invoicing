@@ -78,6 +78,28 @@ async function healthBody(opts) {
   };
 }
 
+async function freshStatusBody(o) {
+  // The status page reads the branch at request time, so this endpoint must not answer with a
+  // stale baked copy: anyone comparing the two would find a difference that is not real.
+  const baked = statusBody(o.statusFile);
+  let url = o.numbersUrl || null;
+  if (!url) { try { url = JSON.parse(fs.readFileSync(DEFAULT_SECTIONS, 'utf8')).numbersUrl || null; } catch (e) { /* no config */ } }
+  if (!url) return baked;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2000);
+    const r = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(timer);
+    if (!r.ok) return baked;
+    const parsed = JSON.parse(await r.text());
+    const body = parsed && parsed.ci && parsed.ci.tests ? parsed.ci : parsed;
+    if (!body || !body.tests) return baked;
+    return JSON.stringify(Object.assign({}, body, { source: 'branch' }));
+  } catch (e) {
+    return baked;  // the baked copy is the fallback, and it says which one answered
+  }
+}
+
 function statusBody(file) {
   const target = file || DEFAULT_STATUS;
   try {
@@ -192,8 +214,9 @@ function installExpress(app, opts) {
     body.requestId = req.id || req.requestId || '';
     res.status(ok ? 200 : 503).set('Cache-Control', 'no-store').json(body);
   });
-  app.get('/status.json', (req, res) => {
-    res.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', 'no-cache').send(statusBody(o.statusFile));
+  app.get('/status.json', async (req, res) => {
+    const body = await freshStatusBody(o);
+    res.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', 'no-cache').send(body);
   });
   app.get('/status-sections.json', (req, res) => {
     let body = '{}';
@@ -305,7 +328,11 @@ async function handleRaw(req, res, opts) {
   }
   if (p === '/demo/limited') return demoLimited(req, res, send);
   if (p === '/demo/forbidden') return demoForbidden(req, res, send);
-  if (p === '/status.json') return send(200, statusBody(o.statusFile));
+  if (p === '/status.json') {
+    const body = await freshStatusBody(o);
+    let parsed; try { parsed = JSON.parse(body); } catch (e) { parsed = { generated: false }; }
+    return send(200, parsed);
+  }
   if (p === '/status-sections.json') {
     let body = '{}';
     try { body = fs.readFileSync(DEFAULT_SECTIONS, 'utf8'); } catch (e) { /* pending is the default */ }
