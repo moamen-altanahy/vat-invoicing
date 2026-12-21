@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-20T06:06:50.877Z",
-  "commit": "03e0cba901beae860867f02144727fdd2dbcf37c",
+  "generatedAt": "2026-12-21T06:15:08.249Z",
+  "commit": "32747d691a4a0251ae0c8397877999a9501d76d1",
   "branch": "main",
-  "runId": "50589312316",
-  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/50589312316",
+  "runId": "50741333579",
+  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/50741333579",
   "tests": {
     "unit": 36,
     "integration": 0,
@@ -22,7 +22,7 @@
     "lines": 90.67
   },
   "load": {
-    "p95Ms": 21.4,
+    "p95Ms": 17.1,
     "requests": 200,
     "errors": 0,
     "rateLimited": 0
@@ -34,7 +34,7 @@
     "moderate": 0,
     "low": 0,
     "total": 0,
-    "at": "2026-12-20"
+    "at": "2026-12-21"
   },
   "whatsNew": [
     "A production status page at /status, fed by the CI run that built the deployment.",
