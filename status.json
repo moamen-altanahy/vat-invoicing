@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-20T01:21:26.137Z",
-  "commit": "2745b2afb9ffee5712340bb9ef7053e662c05237",
+  "generatedAt": "2026-12-20T06:06:50.877Z",
+  "commit": "03e0cba901beae860867f02144727fdd2dbcf37c",
   "branch": "main",
-  "runId": "50564398451",
-  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/50564398451",
+  "runId": "50589312316",
+  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/50589312316",
   "tests": {
     "unit": 36,
     "integration": 0,
@@ -16,13 +16,13 @@
     "valid": true
   },
   "coverage": {
-    "statements": 90.85,
-    "branches": 81.99,
+    "statements": 90.67,
+    "branches": 81.92,
     "functions": 90.56,
-    "lines": 90.85
+    "lines": 90.67
   },
   "load": {
-    "p95Ms": 17.4,
+    "p95Ms": 21.4,
     "requests": 200,
     "errors": 0,
     "rateLimited": 0
