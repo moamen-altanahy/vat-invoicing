@@ -83,5 +83,12 @@
   "media": {
     "caseStudy": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/CASE-STUDY.md"
   },
-  "numbersUrl": "https://raw.githubusercontent.com/moamen-altanahy/vat-invoicing/main/status.json"
+  "numbersUrl": "https://raw.githubusercontent.com/moamen-altanahy/vat-invoicing/main/status.json",
+  "limits": [
+    "The numbers above come from the CI run at the commit named in the tests row, not from the request that served this page. CI commits them back after the build, so a deployment can trail its own numbers by one build.",
+    "Free tier only: there is no uptime SLA, and the first request after an idle period can take seconds while the function starts.",
+    "The deployment quota is shared across all 22 projects and can be exhausted. On 21 December 2026 it was, and new builds were refused with no warning on the site.",
+    "Data lives in a Neon free-tier Postgres: 0.5 GB storage and 5 GB of network transfer a month. On 21 December the transfer budget was at 80%, so heavy querying from outside the app is not something this deployment can absorb.",
+    "Staging is a second deployment with its own database, not a copy of production data."
+  ]
 }
