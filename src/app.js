@@ -67,6 +67,20 @@ export function makeApp(pool) {
     next();
   });
   api.use(writeThrottle);
+  // Every change writes a row: who, what, when, from where, under which request id. The status page
+  // points here as the proof that the audit log exists, so it has to be readable, not just written.
+  api.use((req, res, next) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return next();
+    res.on('finish', () => {
+      if (res.statusCode >= 400) return;   // a refused change changed nothing; the error sink has it
+      pool.query(
+        'INSERT INTO audit (action, target, request_id, ip, detail) VALUES ($1,$2,$3,$4,$5)',
+        [`${req.method} ${req.baseUrl}${req.path}`, req.originalUrl, req.id || null,
+         req.ip || null, JSON.stringify({ status: res.statusCode })]
+      ).catch(() => {});   // never turn a logged change into a failed one
+    });
+    next();
+  });
   api.get('/health', async (req, res) => {
     try {
       await pool.query('SELECT 1');
@@ -75,6 +89,13 @@ export function makeApp(pool) {
       res.status(503).json({ ok: false, database: false, error: 'Database unavailable' });
     }
   });
+  api.get('/audit', wrap(async (req, res) => {
+    const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+    const { rows } = await pool.query(
+      'SELECT id, ts, action, target, request_id, ip FROM audit ORDER BY ts DESC LIMIT $1', [limit]);
+    res.setHeader('X-Total-Count', String(rows.length));
+    return rows;
+  }));
   api.get('/customers', wrap(async (req, res) => {
     const { limit, offset } = paging(req);
     const all = await svc.listCustomers(pool);

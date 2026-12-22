@@ -5,6 +5,16 @@ pg.types.setTypeParser(20, (v) => Number(v));
 pg.types.setTypeParser(1700, (v) => Number(v));
 
 export const SCHEMA = `
+CREATE TABLE IF NOT EXISTS audit (
+  id SERIAL PRIMARY KEY,
+  ts TIMESTAMPTZ NOT NULL DEFAULT now(),
+  action TEXT NOT NULL,
+  target TEXT,
+  request_id TEXT,
+  ip TEXT,
+  detail JSONB
+);
+CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit(ts DESC);
 CREATE TABLE IF NOT EXISTS customers (
   id SERIAL PRIMARY KEY,
   name TEXT NOT NULL,

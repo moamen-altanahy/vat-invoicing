@@ -9,8 +9,8 @@
     "api": "https://vat-invoicing.vercel.app/docs"
   },
   "security": {
-    "audit": null,
-    "note": "No audit-log table yet on this project: writes are logged as JSON lines with the request id, but there is no row per change. Pending.",
+    "audit": "/api/audit",
+    "note": "Every successful change writes a row to the audit table (who, action, target, request id, address), and GET /api/audit returns the last 50. A refused change returns a JSON error with an X-Request-ID header and is recorded by the error sink instead.",
     "rateLimit": "per client, from the environment (RATE_LIMIT / WRITE_LIMIT_PER_HOUR)",
     "evidence": [
       {

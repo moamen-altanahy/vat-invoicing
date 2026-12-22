@@ -60,3 +60,14 @@ requests) and writes `status.json`. The committed run records 46 tests passed, 0
 - The example records are fictional by design and flagged in the data and in the PDF; a stranger must not mistake them for
   real invoices.
 - Staging is a second deployment of the same code with its own database, at https://vat-invoicing-staging.vercel.app.
+
+## Audit log (added 22 Dec 2026)
+
+Every successful POST, PUT, PATCH and DELETE under `/api` writes one row to the `audit` table: the
+action (`METHOD /path`), the full target URL, the request id that also appears in the `X-Request-ID`
+response header, the client address, and the response status. A refused change (4xx/5xx) writes no
+audit row — it changed nothing — and is captured by the error sink instead, so refusals are still
+visible with the same request id.
+
+`GET /api/audit?limit=50` returns the newest rows. That endpoint is the evidence behind the Security
+row on the status page, which is why it exists as a route rather than as a log file nobody can read.

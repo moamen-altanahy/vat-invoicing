@@ -207,3 +207,22 @@ test('the example flag is stored and returned', async () => {
   const inv = (await t.call('POST', '/invoices', { customer_id: c.id, is_example: true, items: [{ description: 'Work', qty: 1, unit_price_cents: 1000 }] })).body;
   assert.equal(inv.is_example, true);
 });
+
+test('every successful change writes an audit row with its request id', async () => {
+  const before = (await t.call('GET', '/audit?limit=200')).body.length;
+  const res = await t.call('POST', '/customers', { name: 'Audited Co' });
+  assert.equal(res.status, 201);
+  const rows = (await t.call('GET', '/audit?limit=200')).body;
+  assert.equal(rows.length, before + 1, 'one row per successful change');
+  const row = rows[0];
+  assert.equal(row.action, 'POST /api/customers');
+  assert.ok(row.request_id, 'the row carries the request id that the response header shows');
+});
+
+test('a refused change writes no audit row', async () => {
+  const before = (await t.call('GET', '/audit?limit=200')).body.length;
+  const res = await t.call('POST', '/invoices', { customer_id: 999999, items: [] });
+  assert.ok(res.status >= 400);
+  const after = (await t.call('GET', '/audit?limit=200')).body.length;
+  assert.equal(after, before, 'a rejected write changed nothing, so it is not in the audit log');
+});
