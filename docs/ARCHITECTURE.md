@@ -51,7 +51,7 @@ date.
 ## Where the numbers on the status page come from
 
 CI runs the unit and API tests with coverage, runs the end-to-end script against the started app, runs the load test (200
-requests) and writes `status.json`. The committed run records 46 tests passed, 0 failed, coverage of 94.65% statements
+requests) and writes `status.json`. The committed run records 48 tests passed, 0 failed, coverage of 91.03% statements
 (81.85% branches) and a p95 of 18.8 ms over 200 requests with 0 errors.
 
 ## Known limits

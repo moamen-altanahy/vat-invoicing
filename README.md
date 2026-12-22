@@ -138,7 +138,7 @@ previews/        screenshots and a generated PDF
   500) and report the filtered total in `X-Total-Count`. Indexes cover `status + issue_date`,
   `payments(invoice_id, paid_date)` and `invoice_items(invoice_id, position)`, which is what the
   list and the aging report actually read.
-- **Tests.** 30 tests (`npm test`) cover the money maths, the invoice lifecycle, concurrent
+- **Tests.** 48 tests (`npm test`: 38 unit, 10 end-to-end) cover the money maths, the invoice lifecycle, concurrent
   numbering, the new headers, method and content-type answers, page limits, and that the list
   agrees with the single-invoice read for every row.
 

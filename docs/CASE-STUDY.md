@@ -43,9 +43,9 @@ costs realism and removes a real liability.
 
 | Measure | Number | Where it came from |
 | --- | --- | --- |
-| Tests | 46 (36 unit, 10 end-to-end), 0 failed | `status.json`, 19 December 2026 |
-| Coverage | 94.65% statements, 81.85% branches, 94.11% functions | the coverage summary of that run |
-| Response time | p95 18.8 ms over 200 requests, 0 errors | the load test in that run |
+| Tests | 48 (38 unit, 10 end-to-end), 0 failed | CI run 50948094175, 22 December 2026 |
+| Coverage | 91.03% statements, 81.48% branches, 90.56% functions | the coverage summary of that same run |
+| Response time | p95 21.4 ms over 200 requests, 0 errors, 0 rate-limited | the load test in that run |
 
 ## What is deliberately not there
 
@@ -96,11 +96,37 @@ Node 22 مع Express على Vercel، وPostgreSQL، وPDFKit للـPDF، وعم�
 
 | المقياس | الرقم | مصدره |
 | --- | --- | --- |
-| الاختبارات | 46 (36 unit و10 end-to-end)، صفر فاشل | `status.json`، 19 ديسمبر 2026 |
-| التغطية | 94.65% statements، 81.85% branches، 94.11% functions | ملخص التغطية لنفس التشغيل |
-| زمن الاستجابة | p95 = 18.8 مللي على 200 طلب، صفر أخطاء | اختبار الضغط في نفس التشغيل |
+| الاختبارات | 48 (38 unit و10 end-to-end)، صفر فاشل | تشغيل CI رقم 50948094175، 22 ديسمبر 2026 |
+| التغطية | 91.03% statements، 81.48% branches، 90.56% functions | ملخص التغطية لنفس التشغيل |
+| زمن الاستجابة | p95 = 21.4 مللي على 200 طلب، صفر أخطاء، صفر طلب محدود | اختبار الضغط في نفس التشغيل |
 
 ## اللي مش موجود بالقصد
 
 مفيش حسابات ولا أدوار متعددة: بيزنس واحد ودفتر واحد، محمي بحد كتابة مش بحساب دخول. مفيش جدول أعمار مخزن. مفيش اختبار
 استعادة مسجل، ومفيش بيئة staging بقاعدة بيانات خاصة.
+
+## Security and the audit log
+
+Every successful change under `/api` writes one row to an `audit` table: the action (`METHOD /path`),
+the target URL, the request id that is also returned in the `X-Request-ID` header, the client address
+and the response status. `GET /api/audit?limit=50` returns the newest rows, so the claim "there is an
+audit log" is something a stranger can open rather than take on trust. A refused change writes no row,
+because it changed nothing, and it is captured by the error sink under the same request id.
+
+Writes are rate limited per client; a refusal is a `429` with `Retry-After`. Request bodies are capped
+at 200 KB, responses carry `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and HSTS.
+A dependency audit (`npm audit`) runs in CI and its counts are published on the status page.
+
+## Limits of this deployment
+
+- **The interface is English only.** The case study is bilingual, the app is not: there is no Arabic
+  UI yet. Saying so is the honest version of not having it.
+- **No accounts and no roles.** One business, one set of books, protected by a write budget rather
+  than a login wall.
+- **Free tier.** No uptime SLA, cold starts add seconds, and the shared deployment quota can refuse a
+  build without warning.
+- **Numbers trail the build.** CI commits the measured numbers back after the build, so a deployment
+  can be one build behind its own numbers; the status page names both commits.
+- **Pending:** staging is a second deployment with its own database, and the restore drill is recorded
+  in `docs/restore-drill.json` — read the file for the date it was actually run rather than trusting a
+  sentence here.
