@@ -1,17 +1,17 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-22T01:49:20.605Z",
-  "commit": "c54e6c8823f183a916df83fe5bf80e1b13aa7695",
+  "generatedAt": "2026-12-23T04:43:17.581Z",
+  "commit": "662b1bdcb3634ddea6665b57d819e04fab334c59",
   "branch": "main",
-  "runId": "50948094175",
-  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/50948094175",
+  "runId": "51249435931",
+  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/51249435931",
   "tests": {
     "unit": 38,
     "integration": 0,
-    "e2e": 10,
+    "e2e": 11,
     "skipped": 0,
-    "total": 48,
-    "passed": 48,
+    "total": 49,
+    "passed": 49,
     "failed": 0,
     "valid": true
   },
@@ -22,7 +22,7 @@
     "lines": 91.03
   },
   "load": {
-    "p95Ms": 21.4,
+    "p95Ms": 21.5,
     "requests": 200,
     "errors": 0,
     "rateLimited": 0
@@ -34,7 +34,7 @@
     "moderate": 0,
     "low": 0,
     "total": 0,
-    "at": "2026-12-22"
+    "at": "2026-12-23"
   },
   "whatsNew": [
     "A production status page at /status, fed by the CI run that built the deployment.",
@@ -42,5 +42,14 @@
     "Structured JSON access logs carrying the request id that also appears in error answers.",
     "An internal error sink: browser errors land in /api/errors and are summarised at /api/errors/summary.",
     "CI on GitHub Actions: tests with coverage, end-to-end checks, a load test with a p95 budget, then the status numbers committed back."
-  ]
+  ],
+  "staging": {
+    "url": "https://vat-invoicing-staging.vercel.app",
+    "checkedAt": "2026-12-23T04:43:17.581Z",
+    "ok": true,
+    "httpStatus": 200,
+    "commit": "a78febb8b742",
+    "database": true,
+    "reason": null
+  }
 }
