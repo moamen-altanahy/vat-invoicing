@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { setup } from './helpers.js';
 import { addDays } from '../src/service.js';
 
+process.env.AUDIT_KEY = process.env.AUDIT_KEY || 'test-audit-key';
+
 let t, cust;
 before(async () => {
   t = await setup();

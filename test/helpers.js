@@ -15,7 +15,11 @@ export async function setup() {
   const root = `http://localhost:${server.address().port}`;
   const base = `${root}/api`;
   const call = async (method, url, body) => {
-    const r = await fetch(base + url, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    // The audit route answers only to a caller that presents the key, so the tests carry it the
+    // same way an operator would.
+    const headers = { 'content-type': 'application/json' };
+    if (process.env.AUDIT_KEY) headers['x-audit-key'] = process.env.AUDIT_KEY;
+    const r = await fetch(base + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
     const ct = r.headers.get('content-type') || '';
     return { status: r.status, body: ct.includes('json') ? await r.json() : Buffer.from(await r.arrayBuffer()), ct };
   };

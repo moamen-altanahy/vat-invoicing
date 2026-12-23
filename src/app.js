@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { rollbackProbe } from './demo-probe.js';
 import express from 'express';
 import path from 'node:path';
@@ -89,7 +90,16 @@ export function makeApp(pool) {
       res.status(503).json({ ok: false, database: false, error: 'Database unavailable' });
     }
   });
+  // The audit rows carry IP addresses and request ids, so they are not public. The route answers
+  // only to a caller that presents AUDIT_KEY; with no key configured it refuses to answer at all
+  // rather than quietly falling back to public.
   api.get('/audit', wrap(async (req, res) => {
+    const key = process.env.AUDIT_KEY;
+    if (!key) return res.status(503).json({ error: 'the audit log is not exposed: AUDIT_KEY is not configured on this deployment' });
+    const sent = req.get('x-audit-key') || '';
+    if (sent.length !== key.length || !crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(key))) {
+      return res.status(401).json({ error: 'audit log requires the x-audit-key header' });
+    }
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
     const { rows } = await pool.query(
       'SELECT id, ts, action, target, request_id, ip FROM audit ORDER BY ts DESC LIMIT $1', [limit]);
