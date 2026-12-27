@@ -32,6 +32,7 @@ function summarizeAudit(raw) {
     return null;
 }
 const e2eLog = arg('e2e-log', null);
+const playwright = readJson(arg('playwright', 'playwright-report.json'));
 const out = arg('out', 'status.json');
 const whatsNewPath = arg('whats-new', 'docs/whats-new.json');
 
@@ -45,6 +46,25 @@ if (e2eLog && existsSync(e2eLog)) {
     }
 }
 
+// Playwright writes one result per test attempt; the last result of each test is its outcome.
+let browser = 0;
+let browserFailed = 0;
+let browserSkipped = 0;
+if (playwright && Array.isArray(playwright.suites)) {
+    const walk = (suite) => {
+        for (const spec of suite.specs || []) {
+            for (const t of spec.tests || []) {
+                const last = t.results && t.results.length ? t.results[t.results.length - 1].status : t.status;
+                if (last === 'passed') browser += 1;
+                else if (last === 'skipped') browserSkipped += 1;
+                else browserFailed += 1;
+            }
+        }
+        for (const child of suite.suites || []) walk(child);
+    };
+    for (const suite of playwright.suites) walk(suite);
+}
+
 const unit = tests?.numPassedTests ?? tests?.passed ?? 0;
 const unitFailed = tests?.numFailedTests ?? tests?.failed ?? 0;
 const unitSkipped = tests?.numSkippedTests ?? 0;
@@ -53,9 +73,9 @@ const integrationFailed = tests?.integrationFailed ?? 0;
 
 // The three numbers have to agree with each other before they are published: a row that says
 // "33 passed, 3 failed, out of 33" is a contradiction, and a client reading it is right to doubt it.
-const total = unit + integration + unitFailed + integrationFailed + e2ePassed + e2eFailed;
-const passed = unit + integration + e2ePassed;
-const failed = unitFailed + integrationFailed + e2eFailed;
+const total = unit + integration + unitFailed + integrationFailed + e2ePassed + e2eFailed + browser + browserFailed;
+const passed = unit + integration + e2ePassed + browser;
+const failed = unitFailed + integrationFailed + e2eFailed + browserFailed;
 const consistent = unit >= 0 && unitFailed >= 0 && passed + failed === total && failed <= total - passed;
 const whatsNew = readJson(whatsNewPath)?.items ?? [];
 
@@ -69,8 +89,8 @@ const status = {
         ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`
         : null,
     tests: consistent
-        ? { unit, integration, e2e: e2ePassed, skipped: unitSkipped, total, passed, failed, valid: true }
-        : { valid: false, unit, integration, e2e: e2ePassed, skipped: unitSkipped,
+        ? { unit, integration, e2e: e2ePassed, browser, skipped: unitSkipped + browserSkipped, total, passed, failed, valid: true }
+        : { valid: false, unit, integration, e2e: e2ePassed, browser, skipped: unitSkipped + browserSkipped,
             total: null, passed: null, failed: null,
             reason: `the runner's own counts disagree: ${passed} passed plus ${failed} failed against a total of ${total}, so this row is held back rather than published` },
     coverage: {

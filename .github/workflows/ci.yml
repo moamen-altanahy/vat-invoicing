@@ -86,6 +86,7 @@ jobs:
             --tests test-results.json \
             --load load-results.json \
             --e2e-log e2e.log \
+            --playwright playwright-report.json \
             --audit audit.json \
             --out status.json
 
