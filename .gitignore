@@ -12,3 +12,5 @@ test-results.json
 load-results.json
 e2e.log
 status.json.tmp
+test-results/
+playwright-report.json

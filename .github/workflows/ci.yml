@@ -60,6 +60,11 @@ jobs:
           set -o pipefail
           node tests/e2e.mjs 2>&1 | tee e2e.log
 
+      - name: Browser tests (Playwright, chromium)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+
       - name: Load test (p95 budget 2000 ms)
         env:
           LOAD_URL: http://127.0.0.1:3000/api/reports/aging
