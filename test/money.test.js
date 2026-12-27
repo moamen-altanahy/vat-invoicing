@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeTotals, lineNet, mulDivRound, parseMoney, egp } from '../src/money.js';
+import { computeTotals, lineNet, mulDivRound, parseMoney, egp } from '../dist/money.js';
 
 test('14% VAT on a round amount', () => {
   const t = computeTotals([{ qty: 1, unit_price_cents: 10000 }]);

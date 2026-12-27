@@ -1,6 +1,6 @@
 // Vercel entry point: one serverless function serves the API and the built UI.
-import { makeApp } from '../src/app.js';
-import { makePool, migrate } from '../src/db.js';
+import { makeApp } from '../dist/app.js';
+import { makePool, migrate } from '../dist/db.js';
 
 const g = globalThis;
 if (!g.__invoicingPool) {
