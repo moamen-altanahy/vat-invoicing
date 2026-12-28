@@ -1,10 +1,10 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-28T13:45:17.649Z",
-  "commit": "5c370c9e1429e9a11fe741734fccf0671c98dcf7",
+  "generatedAt": "2026-12-28T13:46:53.619Z",
+  "commit": "28f1da109515bb018be88d3a2cc4c66709162898",
   "branch": "main",
-  "runId": "52307662798",
-  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/52307662798",
+  "runId": "52307953855",
+  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/52307953855",
   "tests": {
     "unit": 38,
     "integration": 0,
@@ -18,12 +18,12 @@
   },
   "coverage": {
     "statements": 86.21,
-    "branches": 80,
+    "branches": 80.07,
     "functions": 90.74,
     "lines": 86.21
   },
   "load": {
-    "p95Ms": 27.2,
+    "p95Ms": 24.6,
     "requests": 200,
     "errors": 0,
     "rateLimited": 0
@@ -46,7 +46,7 @@
   ],
   "staging": {
     "url": "https://vat-invoicing-staging.vercel.app",
-    "checkedAt": "2026-12-28T13:45:17.649Z",
+    "checkedAt": "2026-12-28T13:46:53.620Z",
     "ok": true,
     "httpStatus": 200,
     "commit": "f3562d4a3948",
