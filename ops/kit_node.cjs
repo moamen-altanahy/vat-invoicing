@@ -237,17 +237,21 @@ function installExpress(app, opts) {
   app.get('/health', async (req, res) => {
     const { ok, body } = await healthBody(o);
     body.requestId = req.id || req.requestId || '';
-    res.status(ok ? 200 : 503).set('Cache-Control', 'no-store').json(body);
+    // The portfolio and our own watch ask this on a timer. A minute at the edge means most of
+    // those answers run no code at all, and Fluid CPU is only spent while code runs.
+    res.status(ok ? 200 : 503).set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300').json(body);
   });
   app.get('/status.json', async (req, res) => {
     const body = await freshStatusBody(o);
-    res.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', 'no-cache')
+    res.set('Content-Type', 'application/json; charset=utf-8')
+      .set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
       .set('Access-Control-Allow-Origin', ALLOW_ORIGIN).send(body);
   });
   app.get('/status-sections.json', (req, res) => {
     let body = '{}';
     try { body = fs.readFileSync(DEFAULT_SECTIONS, 'utf8'); } catch (e) { /* pending is the default */ }
-    res.set('Content-Type', 'application/json; charset=utf-8').set('Cache-Control', 'no-cache')
+    res.set('Content-Type', 'application/json; charset=utf-8')
+      .set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600')
       .set('Access-Control-Allow-Origin', ALLOW_ORIGIN).send(body);
   });
   app.get('/status', (req, res) => {
