@@ -1,29 +1,29 @@
 {
   "generated": true,
-  "generatedAt": "2026-12-28T13:46:53.619Z",
-  "commit": "28f1da109515bb018be88d3a2cc4c66709162898",
+  "generatedAt": "2026-12-30T11:19:31.811Z",
+  "commit": "ed13bf9848ff05557dd6bda98cbf588a0ddbc38e",
   "branch": "main",
-  "runId": "52307953855",
-  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/52307953855",
+  "runId": "52738905142",
+  "runUrl": "https://github.com/moamen-altanahy/vat-invoicing/actions/runs/52738905142",
   "tests": {
-    "unit": 38,
+    "unit": 48,
     "integration": 0,
     "e2e": 11,
     "browser": 4,
     "skipped": 0,
-    "total": 53,
-    "passed": 53,
+    "total": 63,
+    "passed": 63,
     "failed": 0,
     "valid": true
   },
   "coverage": {
-    "statements": 86.21,
-    "branches": 80.07,
-    "functions": 90.74,
-    "lines": 86.21
+    "statements": 89.32,
+    "branches": 76.76,
+    "functions": 91.66,
+    "lines": 89.32
   },
   "load": {
-    "p95Ms": 24.6,
+    "p95Ms": 25.5,
     "requests": 200,
     "errors": 0,
     "rateLimited": 0
@@ -35,7 +35,7 @@
     "moderate": 0,
     "low": 0,
     "total": 0,
-    "at": "2026-12-28"
+    "at": "2026-12-30"
   },
   "whatsNew": [
     "A production status page at /status, fed by the CI run that built the deployment.",
@@ -46,7 +46,7 @@
   ],
   "staging": {
     "url": "https://vat-invoicing-staging.vercel.app",
-    "checkedAt": "2026-12-28T13:46:53.620Z",
+    "checkedAt": "2026-12-30T11:19:31.812Z",
     "ok": true,
     "httpStatus": 200,
     "commit": "f3562d4a3948",
