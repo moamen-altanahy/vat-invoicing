@@ -25,6 +25,14 @@ function where(f, params) {
         params.push(f.status);
         clauses.push(`i.status = $${params.length}`);
     }
+    if (f.bucket) {
+        params.push(f.bucket);
+        clauses.push(`i.bucket = $${params.length}`);
+    }
+    if (f.month) {
+        params.push(f.month);
+        clauses.push(`to_char(i.issue_date, 'YYYY-MM') = $${params.length}`);
+    }
     return clauses.length ? ' AND ' + clauses.join(' AND ') : '';
 }
 /** One row per invoice with what has been paid against it and which aging bucket it falls in. */
@@ -62,6 +70,7 @@ export function installDashboard(app, pool) {
             customer: num(req.query.customer),
             status: typeof req.query.status === 'string' && req.query.status ? req.query.status : undefined,
             bucket: typeof req.query.bucket === 'string' && req.query.bucket ? req.query.bucket : undefined,
+            month: typeof req.query.month === 'string' && req.query.month ? req.query.month : undefined,
         };
     };
     app.get('/api/dash/meta', async (req, res) => {
@@ -160,6 +169,77 @@ export function installDashboard(app, pool) {
         });
         res.json({ by, rows: out });
     });
+    app.get('/api/dash/children', async (req, res) => {
+        const f = filtersOf(req);
+        const by = String(req.query.by || 'customer');
+        const limit = Math.min(Math.max(Number(req.query.limit) || 8, 1), 60);
+        const column = {
+            customer: 'i.customer_id',
+            status: 'i.status',
+            bucket: 'i.bucket',
+            month: `to_char(i.issue_date, 'YYYY-MM')`,
+        };
+        const label = {
+            customer: 'i.customer_name',
+            status: 'i.status',
+            bucket: 'i.bucket',
+            month: `to_char(i.issue_date, 'YYYY-MM')`,
+        };
+        if (!column[by]) {
+            res.status(400).json({ error: 'by must be customer, bucket, month or status' });
+            return;
+        }
+        const params = [];
+        const w = where(f, params);
+        const rows = await q(`${BASE} SELECT ${column[by]} AS key, ${label[by]} AS label, COUNT(*)::int AS invoices,
+        COALESCE(SUM(total_cents),0)::bigint AS invoiced, COALESCE(SUM(paid_cents),0)::bigint AS collected,
+        COALESCE(SUM(balance_cents),0)::bigint AS outstanding
+       FROM base i WHERE i.status = 'issued'${w}
+       GROUP BY 1, 2 ORDER BY SUM(total_cents) DESC`, params);
+        const total = rows.reduce((a, b) => a + Number(b.invoiced), 0);
+        // growth: the same grouping one month earlier, so the number means something
+        const lastParams = [];
+        const lastWhere = where(f, lastParams);
+        const lastMonth = await q(`${BASE} SELECT to_char(MAX(i.issue_date), 'YYYY-MM') AS m FROM base i WHERE i.status = 'issued'${lastWhere}`, lastParams);
+        const previous = {};
+        const m = lastMonth[0]?.m;
+        if (m) {
+            const [yy, mm] = m.split('-').map(Number);
+            const before = new Date(Date.UTC(yy, mm - 2, 1));
+            const prevMonth = `${before.getUTCFullYear()}-${String(before.getUTCMonth() + 1).padStart(2, '0')}`;
+            const p2 = [];
+            const w2 = where({ ...f, month: prevMonth }, p2);
+            const prevRows = await q(`${BASE} SELECT ${column[by]} AS key, COALESCE(SUM(total_cents),0)::bigint AS invoiced,
+          COALESCE(SUM(paid_cents),0)::bigint AS collected
+         FROM base i WHERE i.status = 'issued'${w2} GROUP BY 1`, p2);
+            prevRows.forEach((r) => {
+                const inv = money(r.invoiced);
+                previous[String(r.key)] = inv ? Math.round((money(r.collected) / inv) * 10000) / 100 : 0;
+            });
+        }
+        const out = rows.slice(0, limit).map((r) => {
+            const invoiced = money(r.invoiced);
+            const collected = money(r.collected);
+            const key = String(r.key);
+            const pct = invoiced ? Math.round((collected / invoiced) * 10000) / 100 : 0;
+            const prev = previous[key];
+            return {
+                key,
+                label_en: String(r.label),
+                label_ar: by === 'bucket' ? BUCKET_AR[String(r.label)] || String(r.label)
+                    : by === 'status' ? STATUS_AR[String(r.label)] || String(r.label) : String(r.label),
+                invoices: Number(r.invoices),
+                invoiced,
+                collected,
+                outstanding: money(r.outstanding),
+                collected_pct: pct,
+                share_pct: total ? Math.round((Number(r.invoiced) / total) * 10000) / 100 : 0,
+                prev_collected_pct: prev === undefined ? null : prev,
+                growth_pp: prev === undefined ? null : Math.round((pct - prev) * 100) / 100,
+            };
+        });
+        res.json({ by, rows: out });
+    });
     app.get('/api/dash/trend', async (req, res) => {
         const f = filtersOf(req);
         const params = [];
@@ -252,7 +332,7 @@ export function installDashboard(app, pool) {
 }
 // The page is the same design as the capital dashboard: segmented ring, status sentence, KPI tree,
 // profile panel, primary tabs. It is inline so the deployment needs no build step for it.
-const PAGE = String.raw `<!doctype html>
+export const PAGE = String.raw `<!doctype html>
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
@@ -326,6 +406,30 @@ const PAGE = String.raw `<!doctype html>
   footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:20px;font-size:11px;color:var(--dim)}
   footer a{color:var(--muted);text-decoration:none;border-bottom:1px dotted var(--line)}
   .empty{padding:18px;text-align:center;color:var(--dim);font-size:12px}
+  .treecard{align-self:start;max-height:560px;overflow:auto;overscroll-behavior:contain}
+  @media(max-width:1079px){.treecard{max-height:none}}
+  .treehead{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--dim);margin-bottom:6px;gap:10px}
+  .treehead .dotBest,.treehead .dotWorst{display:inline-block;width:7px;height:7px;border-radius:50%;margin-inline-end:3px}
+  .dotBest{background:#eccf75}
+  .dotWorst{background:#f47c2d}
+  .treesvg{display:block;width:100%;overflow:visible;transition:opacity .25s}
+  .treesvg.skel{opacity:.35}
+  .trow{cursor:pointer;transition:opacity .45s ease,transform .45s ease}
+  .tnode{fill:#0b2621;stroke:rgba(120,150,138,.20);stroke-width:1;transition:fill .2s,stroke .2s}
+  .trow:hover .tnode{fill:#103430;stroke:rgba(232,185,120,.45)}
+  .tnode.sel{fill:#123a33;stroke:rgba(244,124,45,.9)}
+  .tnode.over{stroke:rgba(244,124,45,.45)}
+  .tlab{fill:#eaf3ee;font-size:12.5px;pointer-events:none}
+  .tpct{fill:#eccf75;font-size:13px;font-weight:700;pointer-events:none}
+  .tsub,.tval{fill:#8ba79d;font-size:10.5px;pointer-events:none}
+  .tconn{stroke:rgba(139,167,157,.5);stroke-width:1;fill:none}
+  .tcaret{fill:#8ba79d;pointer-events:none}
+  .pnote{margin:0;font-size:11px;line-height:1.5;color:var(--muted)}
+  .search{display:flex;align-items:center;gap:7px;background:rgba(10,26,21,.85);border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-width:120px;max-width:150px}
+  .search input{background:transparent;border:0;color:var(--ink);font:inherit;font-size:12.5px;width:100%;outline:none}
+  .search input::placeholder{color:var(--dim)}
+  .btn{background:rgba(10,26,21,.85);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:6px 12px;font:inherit;font-size:12px;cursor:pointer}
+  .btn:hover{border-color:rgba(232,185,120,.5);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -341,6 +445,9 @@ const PAGE = String.raw `<!doctype html>
     <div class="tools">
       <div class="pills" id="fyPills"></div>
       <div class="pills" id="qPills"></div>
+      <label class="search"><input id="q" type="search" autocomplete="off" placeholder="Search the tree"><span aria-hidden="true">⌕</span></label>
+      <button class="btn" id="replay" type="button">Replay</button>
+      <button class="btn" id="reset" type="button">Reset</button>
       <div class="lang"><button id="lang-en" class="on">English</button><button id="lang-ar">عربي</button></div>
     </div>
   </header>
@@ -359,7 +466,10 @@ const PAGE = String.raw `<!doctype html>
       </div>
       <div class="gfoot"><div class="a" id="gAmount">—</div><div class="c" id="gCap">—</div></div>
     </section>
-    <section class="card"><div class="tree" id="tree"></div></section>
+    <section class="card treecard">
+      <div class="treehead" id="treeHead"></div>
+      <svg class="treesvg" id="treeSvg" role="tree" aria-label="Collections tree" preserveAspectRatio="xMidYMin meet"></svg>
+    </section>
     <aside class="card profile">
       <div class="pc" id="pCrumb">—</div>
       <h2 class="pt" id="pTitle">Collected</h2>
@@ -368,11 +478,12 @@ const PAGE = String.raw `<!doctype html>
         <div><b id="pCollected">—</b><span>Collected</span></div>
         <div><b id="pInvoiced">—</b><span>Invoiced</span></div>
         <div><b id="pOutstanding">—</b><span>Outstanding</span></div>
-        <div><b id="pVat">—</b><span>VAT</span></div>
+        <div><b id="pVat">—</b><span id="pVatLabel">VAT</span></div>
       </div>
       <div class="ph"><span>Month by month</span><span>collected against invoiced</span></div>
       <svg class="chart" id="pChart" viewBox="0 0 300 150" preserveAspectRatio="none"></svg>
       <div class="ptop" id="pTop"></div>
+      <p class="pnote" id="pNote">—</p>
     </aside>
   </main>
   <section class="card" style="margin-top:16px">
@@ -387,15 +498,33 @@ const PAGE = String.raw `<!doctype html>
 </div>
 <script>
 (function(){
-  var LANG="en", S={fy:null,q:null,tab:"customer",key:null,meta:null,rows:[],summary:null,trend:[]};
-  var T={en:{of:"of target",collected:"Collected",whole:"All invoices"},ar:{of:"من المستهدف",collected:"المحصّل",whole:"كل الفواتير"}};
+  var LANG="en";
+  var S={fy:null,q:null,tab:"customer",meta:null,summary:null,trend:[],tree:null,sel:null,filter:"",invoices:[]};
+  var T={
+    en:{of:"of invoiced",collected:"Collected",whole:"All invoices",actual:"Collected",target:"Invoiced",
+        gap:"Outstanding",growth:"Change on last month",search:"Search the tree",reset:"Reset",replay:"Replay",
+        levels:"Levels",best:"best",worst:"worst",bestIs:"Best line is",worstIs:"weakest is",
+        changeOn:"Change on last month",largest:"Largest lines",over:"over",left:"still open",
+        tabCustomer:"Customer",tabBucket:"Aging",tabMonth:"Month",tabStatus:"Status",
+        behind:"Still open",ahead:"Collected above invoiced",onTarget:"Fully collected",
+        periods:"Month by month",gold:"collected against invoiced"},
+    ar:{of:"من المفوتر",collected:"المحصّل",whole:"كل الفواتير",actual:"المحصّل",target:"المفوتر",
+        gap:"المتبقي",growth:"التغير عن الشهر السابق",search:"ابحث في الشجرة",reset:"إعادة",replay:"إعادة العرض",
+        levels:"المستويات",best:"الأفضل",worst:"الأضعف",bestIs:"أفضل بند هو",worstIs:"وأضعف بند هو",
+        changeOn:"التغير عن الشهر السابق",largest:"أكبر البنود",over:"زيادة",left:"متبقٍ",
+        tabCustomer:"العميل",tabBucket:"التقادم",tabMonth:"الشهر",tabStatus:"الحالة",
+        behind:"المتبقي",ahead:"المحصّل أعلى من المفوتر",onTarget:"محصّل بالكامل",
+        periods:"الشهر بالشهر",gold:"المحصّل مقابل المفوتر"}
+  };
   function t(k){return (T[LANG]&&T[LANG][k])||k;}
   function el(i){return document.getElementById(i);}
-  function money(v){var a=Math.abs(v||0);if(a>=1e6)return "$"+(v/1e6).toFixed(2)+"M";if(a>=1e3)return "$"+(v/1e3).toFixed(1)+"K";return "$"+(v||0).toFixed(0);}
+  function money(v){v=Number(v)||0;var a=Math.abs(v);if(a>=1e6)return "$"+(v/1e6).toFixed(2)+"M";if(a>=1e3)return "$"+(v/1e3).toFixed(1)+"K";return "$"+v.toFixed(0);}
   function pct(v){return (v===null||v===undefined)?"—":(Math.round(v*10)/10)+"%";}
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
   function get(u){return fetch(u).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();});}
-  var SEG=40,SR=112,TR=152,built=false;
+
+  // ---------- the ring
+  var SEG=40,SR=112,TR=152,built=false,ringRaf=null;
   function build(){ if(built)return; var tk="",sg="";
     for(var i=0;i<72;i++){var d=i*5,r=(d-90)*Math.PI/180;
       tk+='<line x1="'+(160+TR*Math.cos(r)).toFixed(1)+'" y1="'+(160+TR*Math.sin(r)).toFixed(1)+'" x2="'+(160+(TR-7)*Math.cos(r)).toFixed(1)+'" y2="'+(160+(TR-7)*Math.sin(r)).toFixed(1)+'" stroke="rgba(139,167,157,.28)"/>';}
@@ -403,75 +532,285 @@ const PAGE = String.raw `<!doctype html>
       var p0=[160+SR*Math.cos(a0*Math.PI/180),160+SR*Math.sin(a0*Math.PI/180)],p1=[160+SR*Math.cos(a1*Math.PI/180),160+SR*Math.sin(a1*Math.PI/180)];
       sg+='<path class="seg" d="M'+p0[0].toFixed(2)+' '+p0[1].toFixed(2)+' A'+SR+' '+SR+' 0 0 1 '+p1[0].toFixed(2)+' '+p1[1].toFixed(2)+'" stroke="rgba(120,150,138,.16)" stroke-width="20" fill="none"/>';}
     el("ticks").innerHTML=tk; el("segments").innerHTML=sg; built=true;}
-  function gauge(v){ build(); var on=Math.round(SEG*Math.max(0,Math.min(v,100))/100);
-    var s=el("segments").querySelectorAll(".seg");
-    for(var i=0;i<s.length;i++){s[i].setAttribute("stroke", i<on?"#e8b978":"rgba(120,150,138,.16)");}
-    el("gv").textContent=(Math.round(v*10)/10).toFixed(1);}
-  function qs(){var p=[];if(S.fy)p.push("fy="+S.fy);if(S.q)p.push("q="+S.q);
-    if(S.key)p.push((S.tab==="customer"?"customer":S.tab)+"="+encodeURIComponent(S.key));return p.length?"?"+p.join("&"):"";}
-  function refresh(){
-    var q=qs();
-    Promise.all([get("/api/dash/summary"+q),get("/api/dash/breakdown"+q+(q?"&":"?")+"by="+S.tab),get("/api/dash/trend"+q),get("/api/dash/invoices"+q)]).then(function(r){
-      S.summary=r[0];S.rows=r[1].rows;S.trend=r[2].rows;
-      var k=S.summary.kpis;
-      el("statusLine").innerHTML=(k.outstanding>0?"Outstanding by <b>"+money(k.outstanding)+"</b>":"Nothing outstanding");
-      el("crumb").textContent="Invoices · collections · aging";
-      gauge(k.collected_pct);
-      el("gAmount").textContent=money(k.collected);
-      el("gCap").textContent="collected of "+money(k.invoiced)+" invoiced";
-      var head='<div class="node'+(S.key?"":" sel")+'" data-key=""><span class="l">'+esc(t("whole"))+'</span><span class="p">'+pct(k.collected_pct)+'</span><span class="v">'+money(k.collected)+'</span><span class="b"><i style="width:'+Math.min(k.collected_pct,100)+'%"></i></span></div>';
-      el("tree").innerHTML=head+S.rows.map(function(x){
-        return '<div class="node'+(S.key===x.key?" sel":"")+'" data-key="'+esc(x.key)+'"><span class="l">'+esc(LANG==="ar"?x.label_ar:x.label_en)+'</span><span class="p">'+pct(x.collected_pct)+'</span><span class="v">'+money(x.collected)+'</span><span class="b"><i style="width:'+Math.min(x.collected_pct,100)+'%"></i></span></div>';
-      }).join("");
-      Array.prototype.forEach.call(el("tree").querySelectorAll(".node"),function(n){
-        n.onclick=function(){var kk=n.getAttribute("data-key")||"";S.key=(S.key===kk)?null:(kk||null);refresh();};});
-      var row=S.key?S.rows.filter(function(x){return x.key===S.key;})[0]:null;
-      var cur=row||{label_en:t("whole"),invoiced:k.invoiced,collected:k.collected,outstanding:k.outstanding,vat:k.vat,collected_pct:k.collected_pct};
-      el("pCrumb").textContent=(LANG==="ar"?cur.label_ar||cur.label_en:cur.label_en);
-      el("pPct").textContent=pct(cur.collected_pct);
-      el("pCollected").textContent=money(cur.collected);
-      el("pInvoiced").textContent=money(cur.invoiced);
-      el("pOutstanding").textContent=money(cur.outstanding);
-      el("pVat").textContent=money(k.vat);
-      draw(S.trend);
-      el("pTop").innerHTML="<h3>Largest lines</h3>"+S.rows.slice(0,4).map(function(x){
-        return "<div><span>"+esc(LANG==="ar"?x.label_ar:x.label_en)+"</span><b>"+money(x.invoiced)+" · "+pct(x.collected_pct)+"</b></div>";}).join("");
-      var h=["Invoice","Customer","Issued","Due","Bucket","Total","Paid","Balance"];
-      el("tbl").querySelector("thead").innerHTML="<tr>"+h.map(function(x){return "<th>"+x+"</th>";}).join("")+"</tr>";
-      el("tbl").querySelector("tbody").innerHTML=r[3].rows.map(function(x){
-        return "<tr><td>"+esc(x.number)+"</td><td>"+esc(x.customer)+"</td><td>"+esc(x.issue_date)+"</td><td>"+esc(x.due_date)+"</td><td>"+esc(x.bucket)+"</td><td class=n>"+money(x.total)+"</td><td class=n>"+money(x.paid)+"</td><td class=n>"+money(x.balance)+"</td></tr>";
-      }).join("")||'<tr><td colspan="8"><div class="empty">No invoices for this selection.</div></td></tr>';
-    }).catch(function(e){el("statusLine").textContent=e.message;});
+  function setSeg(v){var on=Math.round(SEG*Math.max(0,Math.min(v,100))/100),s=el("segments").querySelectorAll(".seg");
+    for(var i=0;i<s.length;i++){s[i].setAttribute("stroke", i<on?"#e8b978":"rgba(120,150,138,.16)");}}
+  function gauge(v){
+    build();
+    if(ringRaf) cancelAnimationFrame(ringRaf);
+    var from=parseFloat(el("gv").dataset.v||"0")||0, t0=performance.now();
+    function step(now){var p=Math.min((now-t0)/900,1),e=1-Math.pow(1-p,3);setSeg(from+(v-from)*e);if(p<1)ringRaf=requestAnimationFrame(step);}
+    ringRaf=requestAnimationFrame(step);
+    count(el("gv"),v,1);
+  }
+  function count(node,target,dec){
+    if(!node)return; var start=parseFloat(node.dataset.v||"0")||0,t0=performance.now();
+    function step(now){var p=Math.min((now-t0)/700,1),e=1-Math.pow(1-p,3),val=start+(target-start)*e;
+      node.textContent=val.toFixed(dec); if(p<1)requestAnimationFrame(step); else node.dataset.v=String(target);}
+    requestAnimationFrame(step);
+  }
+  function animatePct(node,target){
+    if(!node)return; var start=parseFloat(node.dataset.v||"0")||0,t0=performance.now();
+    function step(now){var p=Math.min((now-t0)/700,1),e=1-Math.pow(1-p,3),v=start+(target-start)*e;
+      node.textContent=(Math.round(v*10)/10)+"%"; if(p<1)requestAnimationFrame(step); else node.dataset.v=String(target);}
+    requestAnimationFrame(step);
+  }
+
+  // ---------- the tree: SVG rows with connector lines, opening in place
+  var DIM_ORDER=["customer","bucket","month","status"], ROWH=46, INDENT=18, PADX=6;
+  function dims(){var out=[S.tab];DIM_ORDER.forEach(function(d){if(d!==S.tab)out.push(d);});return out;}
+  function nodeId(f){var k=Object.keys(f).sort().map(function(x){return x+":"+f[x];});return k.length?k.join("/"):"root";}
+  function makeRoot(){
+    var k=S.summary?S.summary.kpis:{invoiced:0,collected:0,outstanding:0,collected_pct:0};
+    return {id:"root",depth:0,dim:null,key:null,filters:{},label:t("whole"),
+      actual:k.collected,target:k.invoiced,pct:k.collected_pct,gap:k.invoiced-k.collected,
+      growth:null,children:null,expanded:true,best:null,worst:null};
+  }
+  function nodeFromRow(r,depth,dim,filters){
+    var f={};Object.keys(filters).forEach(function(x){f[x]=filters[x];});f[dim]=r.key;
+    return {id:nodeId(f),depth:depth,dim:dim,key:r.key,filters:f,
+      label:(LANG==="ar"?r.label_ar:r.label_en),
+      actual:r.collected,target:r.invoiced,pct:r.collected_pct,gap:r.invoiced-r.collected,
+      growth:(r.growth_pp===undefined?null:r.growth_pp),share:r.share_pct,
+      children:null,expanded:false,best:null,worst:null};
+  }
+  function bestWorst(n){
+    var kids=(n.children||[]).filter(function(c){return c.target>0;});
+    if(!kids.length){n.best=null;n.worst=null;return;}
+    var s=kids.slice().sort(function(a,b){return b.pct-a.pct;});
+    n.best=s[0];n.worst=s[s.length-1];
+  }
+  function pathLabel(n){var names=[],cur=n;while(cur&&cur.depth>0){names.unshift(cur.label);cur=cur.parent;}return names.length?names.join(" · "):t("whole");}
+  function filterQs(n){var p=[];Object.keys(n.filters).forEach(function(k){p.push(k+"="+encodeURIComponent(n.filters[k]));});return p.length?"&"+p.join("&"):"";}
+  function baseQuery(){var p=[];if(S.fy)p.push("fy="+S.fy);if(S.q)p.push("q="+S.q);return p.length?"?"+p.join("&"):"";}
+  function loadChildren(n,limit){
+    var dim=dims()[n.depth];
+    if(!dim)return Promise.resolve([]);
+    return get("/api/dash/children"+baseQuery()+"&by="+dim+"&limit="+(limit||8)+filterQs(n)).then(function(res){
+      var kids=res.rows.map(function(r){return nodeFromRow(r,n.depth+1,dim,n.filters);});
+      kids.forEach(function(k){k.parent=n;});
+      n.children=kids;bestWorst(n);return kids;});
+  }
+  function visibleRows(){
+    var all=!!S.filter,rows=[];
+    function walk(n){rows.push(n);if((n.expanded||all)&&n.children)n.children.forEach(walk);}
+    walk(S.tree.root);
+    if(!S.filter)return rows;
+    var keep={},needle=S.filter.toLowerCase();
+    function mark(n){var hit=n.label.toLowerCase().indexOf(needle)>=0,ch=false;
+      (n.children||[]).forEach(function(c){if(mark(c))ch=true;});
+      if(hit||ch)keep[n.id]=true;return hit||ch;}
+    mark(S.tree.root);
+    return rows.filter(function(n){return keep[n.id];});
+  }
+  function renderTree(animate){
+    var svg=el("treeSvg"),host=svg.parentNode;
+    var W=Math.max(260,Math.floor(host.clientWidth)-4);
+    var rows=visibleRows(),H=rows.length*(ROWH+6)+6;
+    svg.setAttribute("viewBox","0 0 "+W+" "+H);svg.setAttribute("width",W);svg.setAttribute("height",H);svg.style.height=H+"px";
+    var rtl=(LANG==="ar"),conns=[],body=[],y=4,pos={};
+    rows.forEach(function(n){
+      var d=Math.min(n.depth,4),w=W-PADX*2-d*INDENT;
+      var x=rtl?(W-PADX-w-d*INDENT):(PADX+d*INDENT);
+      var sel=(S.sel&&S.sel.id===n.id)?" sel":"",over=(n.pct>100)?" over":"";
+      var hasKids=n.depth<3&&n.key!=="__other__";
+      var lx=rtl?(x+w-12):(x+12),px=rtl?(x+12):(x+w-12);
+      var anchor=rtl?"end":"start",anchor2=rtl?"start":"end";
+      var grow=(n.growth===null||n.growth===undefined)?"—":((n.growth>=0?"+":"")+(Math.round(n.growth*10)/10)+"pp");
+      var gapTxt=money(Math.abs(n.gap))+" "+(n.gap>0?t("left"):t("over"));
+      var maxChars=Math.max(8,Math.floor((w-108)/6.2));
+      var shown=n.label.length>maxChars?n.label.slice(0,maxChars-1)+"…":n.label;
+      var badge="";
+      if(S.sel&&S.sel.best&&S.sel.best.id===n.id)badge='<circle cx="'+(rtl?x+8:x+w-8)+'" cy="'+(y+9)+'" r="3.4" fill="#eccf75"/>';
+      if(S.sel&&S.sel.worst&&S.sel.worst.id===n.id)badge='<circle cx="'+(rtl?x+8:x+w-8)+'" cy="'+(y+9)+'" r="3.4" fill="#f47c2d"/>';
+      var caret=hasKids?('<path class="tcaret" d="'+(n.expanded
+        ?"M"+(rtl?x+w-14:x+6)+" "+(y+ROWH/2-2)+" l6 6 l-6 6 z"
+        :"M"+(rtl?x+w-16:x+6)+" "+(y+ROWH/2-4)+" l6 6 l-6 -6 z")+'"/>'):"";
+      var barW=Math.max(0,w-24),barFill=Math.min(Math.max(n.pct,0),100)/100*barW;
+      body.push('<g class="trow" data-id="'+esc(n.id)+'" style="opacity:0;transform:translateX('+(rtl?'10':'-10')+'px)">'+
+        '<rect class="tnode'+sel+over+'" x="'+x.toFixed(1)+'" y="'+y+'" width="'+w.toFixed(1)+'" height="'+ROWH+'" rx="10"/>'+
+        '<text class="tlab" x="'+lx+'" y="'+(y+17)+'" text-anchor="'+anchor+'">'+esc(shown)+'</text>'+
+        '<text class="tpct" x="'+px+'" y="'+(y+17)+'" text-anchor="'+anchor2+'">'+pct(n.pct)+'</text>'+
+        '<text class="tsub" x="'+lx+'" y="'+(y+32)+'" text-anchor="'+anchor+'">'+money(n.actual)+' / '+money(n.target)+'</text>'+
+        '<text class="tval" x="'+px+'" y="'+(y+32)+'" text-anchor="'+anchor2+'">'+esc(gapTxt)+' · '+grow+'</text>'+
+        '<rect x="'+(x+12)+'" y="'+(y+38)+'" width="'+barW.toFixed(1)+'" height="3" rx="1.5" fill="rgba(120,150,138,.22)"/>'+
+        '<rect x="'+(x+12)+'" y="'+(y+38)+'" width="'+barFill.toFixed(1)+'" height="3" rx="1.5" fill="url(#tbar)"/>'+
+        badge+caret+'</g>');
+      pos[n.id]={x:x,w:w,y:y,d:d};y+=ROWH+6;
+    });
+    rows.forEach(function(n){
+      if(!(n.expanded||S.filter)||!n.children)return;
+      var shownKids=n.children.filter(function(c){return pos[c.id];});
+      if(!shownKids.length)return;
+      var p=pos[n.id],last=pos[shownKids[shownKids.length-1].id];
+      var cx=rtl?(W-PADX-p.d*INDENT-INDENT/2):(PADX+p.d*INDENT+INDENT/2);
+      conns.push('<path class="tconn" d="M'+cx+' '+(p.y+ROWH)+' V'+(last.y+ROWH/2)+'"/>');
+      shownKids.forEach(function(c){var cp=pos[c.id],edge=rtl?(cp.x+cp.w):cp.x;
+        conns.push('<path class="tconn" d="M'+cx+' '+(cp.y+ROWH/2)+' H'+edge+'"/>');});
+    });
+    svg.innerHTML='<defs><linearGradient id="tbar" x1="0" y1="0" x2="1" y2="0">'+
+      '<stop offset="0%" stop-color="#f47c2d"/><stop offset="100%" stop-color="#eccf75"/></linearGradient></defs>'+
+      conns.join("")+body.join("");
+    Array.prototype.forEach.call(svg.querySelectorAll(".trow"),function(g,i){
+      g.onclick=function(){pick(g.getAttribute("data-id"));};
+      setTimeout(function(){g.style.opacity="1";g.style.transform="translateX(0)";},animate?Math.min(i*34,420)+20:0);
+    });
+    var head=el("treeHead");
+    if(head){
+      var deep=Math.max.apply(null,rows.map(function(n){return n.depth;}));
+      head.innerHTML='<span>'+esc(t("levels"))+' '+(deep+1)+'</span><span><i class="dotBest"></i>'+esc(t("best"))+' <i class="dotWorst"></i>'+esc(t("worst"))+'</span>';
+    }
+  }
+  function pick(id){
+    var n=S.tree.index[id];
+    if(!n)return;
+    S.sel=n;
+    if(n.depth<3&&n.key!=="__other__"){
+      if(n.children){n.expanded=!n.expanded;renderTree(true);afterPick();}
+      else{n.expanded=true;loadChildren(n).then(function(){
+        n.children.forEach(function(k){S.tree.index[k.id]=k;});renderTree(true);afterPick();});}
+    } else {renderTree(false);afterPick();}
+  }
+  function afterPick(){renderStatus();loadTrend().then(renderProfile).catch(renderProfile);}
+
+  // ---------- the profile column
+  function sentence(n){
+    var open=n.target-n.actual;
+    var head=n.label+": "+pct(n.pct)+" "+t("of")+", "+(open>0?t("behind")+" "+money(open):t("onTarget"));
+    var bw="";
+    if(n.best&&n.worst&&n.best.id!==n.worst.id){
+      bw=". "+t("bestIs")+" "+n.best.label+" ("+pct(n.best.pct)+"), "+t("worstIs")+" "+n.worst.label+" ("+pct(n.worst.pct)+")";
+    }
+    var g=n.growth;
+    if(g===null||g===undefined){var tr=S.trend||[];g=tr.length>1?(tr[tr.length-1].collected_pct-tr[tr.length-2].collected_pct):null;}
+    var gt=(g===null||g===undefined)?"":". "+t("changeOn")+" "+((g>=0?"+":"")+(Math.round(g*10)/10)+"pp");
+    return head+bw+gt+".";
+  }
+  function renderProfile(){
+    var n=S.sel||S.tree.root;
+    el("pCrumb").textContent=pathLabel(n);
+    el("pTitle").textContent=t("collected");
+    animatePct(el("pPct"),n.pct);
+    el("pCollected").textContent=money(n.actual);
+    el("pInvoiced").textContent=money(n.target);
+    el("pOutstanding").textContent=money(n.gap);
+    var vat=(S.summary&&S.summary.kpis)?S.summary.kpis.vat:0;
+    el("pVat").textContent=money(vat);
+    var vatLabel=el("pVatLabel");
+    if(vatLabel) vatLabel.textContent = (n.depth>0) ? (LANG==="ar"?"ضريبة الشريحة":"VAT of the slice") : "VAT";
+    draw(S.trend);
+    var top=(n.children||[]).slice(0,4);
+    el("pTop").innerHTML="<h3>"+esc(t("largest"))+"</h3>"+top.map(function(x){
+      return "<div><span>"+esc(x.label)+"</span><b>"+money(x.target)+" · "+pct(x.pct)+"</b></div>";}).join("");
+    el("pNote").textContent=sentence(n);
   }
   function draw(rows){
     var W=300,H=150,pad=8,base=H-16,top=10,n=Math.max(rows.length,1);
     var max=Math.max.apply(null,rows.map(function(r){return r.invoiced;}).concat([1]));
-    var step=(W-pad*2)/n, bw=Math.min(18,step*0.6), out=[];
+    var step=(W-pad*2)/n,bw=Math.min(18,step*0.6),out=[];
     rows.forEach(function(r,i){
-      var hi=Math.max(2,(base-top)*r.invoiced/max), hc=Math.max(2,(base-top)*r.collected/max), x=pad+step*i+(step-bw)/2;
+      var hi=Math.max(2,(base-top)*r.invoiced/max),hc=Math.max(2,(base-top)*r.collected/max),x=pad+step*i+(step-bw)/2;
       out.push('<rect x="'+x.toFixed(1)+'" y="'+(base-hi).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+hi.toFixed(1)+'" rx="2" fill="rgba(47,158,143,.55)"/>');
       out.push('<rect x="'+(x+bw*0.2).toFixed(1)+'" y="'+(base-hc).toFixed(1)+'" width="'+(bw*0.6).toFixed(1)+'" height="'+hc.toFixed(1)+'" rx="2" fill="#e8b978"/>');
-      out.push('<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-3)+'" text-anchor="middle" font-size="7" fill="#5f7c72">'+esc(r.period.slice(2))+'</text>');
+      out.push('<text x="'+(x+bw/2).toFixed(1)+'" y="'+(H-3)+'" text-anchor="middle" font-size="7" fill="#5f7c72">'+esc(String(r.period).slice(2))+'</text>');
     });
     el("pChart").innerHTML=out.join("");
   }
-  function pills(){
-    var m=S.meta; if(!m) return;
-    el("fyPills").innerHTML=m.years.map(function(y){return '<button data-fy="'+y+'" class="'+(y===S.fy?"on":"")+'">'+y+'</button>';}).join("");
-    Array.prototype.forEach.call(el("fyPills").querySelectorAll("button"),function(b){b.onclick=function(){S.fy=+b.getAttribute("data-fy");S.key=null;pills();refresh();};});
-    var qs=["","1","2","3","4"];
-    el("qPills").innerHTML=qs.map(function(x){var on=(S.q===null&&x==="")||String(S.q)===x;return '<button data-q="'+x+'" class="'+(on?"on":"")+'">'+(x===""?"All":"Q"+x)+'</button>';}).join("");
-    Array.prototype.forEach.call(el("qPills").querySelectorAll("button"),function(b){b.onclick=function(){var v=b.getAttribute("data-q");S.q=v===""?null:+v;S.key=null;pills();refresh();};});
+  function renderStatus(){
+    var n=S.sel||(S.tree?S.tree.root:null);
+    if(!n)return;
+    var open=n.target-n.actual;
+    el("statusLine").innerHTML=Math.abs(open)<1?t("onTarget"):(t("behind")+" <b>"+money(open)+"</b>");
+    el("gAmount").textContent=money(n.actual);
+    el("gCap").textContent=money(n.actual)+" collected of "+money(n.target)+" invoiced";
   }
-  el("lang-en").onclick=function(){LANG="en";document.documentElement.lang="en";document.documentElement.dir="ltr";el("lang-en").classList.add("on");el("lang-ar").classList.remove("on");el("gof").textContent="of target";refresh();};
-  el("lang-ar").onclick=function(){LANG="ar";document.documentElement.lang="ar";document.documentElement.dir="rtl";el("lang-ar").classList.add("on");el("lang-en").classList.remove("on");el("gof").textContent="من المستهدف";refresh();};
+  function loadTrend(){
+    var n=S.sel||S.tree.root;
+    return get("/api/dash/trend"+baseQuery()+filterQs(n)).then(function(res){S.trend=res.rows;});
+  }
+  function renderTable(){
+    var h=["Invoice","Customer","Issued","Due","Bucket","Total","Paid","Balance"];
+    el("tbl").querySelector("thead").innerHTML="<tr>"+h.map(function(x){return "<th>"+x+"</th>";}).join("")+"</tr>";
+    el("tbl").querySelector("tbody").innerHTML=(S.invoices||[]).map(function(x){
+      return "<tr><td>"+esc(x.number)+"</td><td>"+esc(x.customer)+"</td><td>"+esc(x.issue_date)+"</td><td>"+esc(x.due_date)+"</td><td>"+esc(x.bucket)+"</td><td class=n>"+money(x.total)+"</td><td class=n>"+money(x.paid)+"</td><td class=n>"+money(x.balance)+"</td></tr>";
+    }).join("")||'<tr><td colspan="8"><div class="empty">No invoices for this selection.</div></td></tr>';
+  }
+  function refresh(animate){
+    var q=baseQuery();
+    el("treeSvg").classList.add("skel");
+    Promise.all([get("/api/dash/summary"+q),get("/api/dash/children"+q+(q?"&":"?")+"by="+S.tab+"&limit=8"),
+                 get("/api/dash/trend"+q),get("/api/dash/invoices"+q)]).then(function(r){
+      S.summary=r[0];S.trend=r[2].rows;S.invoices=r[3].rows;
+      S.tree={root:makeRoot(),index:{}};
+      var kids=r[1].rows.map(function(x){return nodeFromRow(x,1,S.tab,{});});
+      kids.forEach(function(k){k.parent=S.tree.root;S.tree.index[k.id]=k;});
+      S.tree.root.children=kids;bestWorst(S.tree.root);
+      if(S.trend.length>1){S.tree.root.growth=Math.round((S.trend[S.trend.length-1].collected_pct-S.trend[S.trend.length-2].collected_pct)*10)/10;}
+      S.tree.index["root"]=S.tree.root;S.sel=S.tree.root;
+      renderStatus();gauge(S.summary.kpis.collected_pct);
+      renderTree(animate!==false);renderProfile();renderTable();
+      el("treeSvg").classList.remove("skel");
+    }).catch(function(e){el("treeSvg").classList.remove("skel");el("statusLine").textContent=e.message;});
+  }
+  function replay(){
+    el("gv").dataset.v="0";el("gv").textContent="0";
+    if(el("pPct")){el("pPct").dataset.v="0";el("pPct").textContent="0%";}
+    gauge(S.summary?S.summary.kpis.collected_pct:0);
+    renderTree(true);renderProfile();
+  }
+  function pills(){
+    var m=S.meta;if(!m)return;
+    el("fyPills").innerHTML=m.years.map(function(y){return '<button data-fy="'+y+'" class="'+(y===S.fy?"on":"")+'">'+y+'</button>';}).join("");
+    Array.prototype.forEach.call(el("fyPills").querySelectorAll("button"),function(b){b.onclick=function(){S.fy=+b.getAttribute("data-fy");S.sel=null;pills();refresh(true);};});
+    var qs=["","1","2","3","4"];
+    el("qPills").innerHTML=qs.map(function(x){var on=(S.q===null&&x==="")||String(S.q)===x;
+      return '<button data-q="'+x+'" class="'+(on?"on":"")+'">'+(x===""?"All":"Q"+x)+'</button>';}).join("");
+    Array.prototype.forEach.call(el("qPills").querySelectorAll("button"),function(b){b.onclick=function(){var v=b.getAttribute("data-q");S.q=v===""?null:+v;S.sel=null;pills();refresh(true);};});
+  }
+  function lang(){
+    document.documentElement.lang=LANG;
+    document.documentElement.dir=(LANG==="ar")?"rtl":"ltr";
+    el("lang-en").classList.toggle("on",LANG==="en");
+    el("lang-ar").classList.toggle("on",LANG==="ar");
+    el("gof").textContent=t("of");
+    el("q").placeholder=t("search");
+    el("reset").textContent=t("reset");
+    el("replay").textContent=t("replay");
+    var labels={customer:"tabCustomer",bucket:"tabBucket",month:"tabMonth",status:"tabStatus"};
+    Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(b){b.textContent=t(labels[b.getAttribute("data-tab")]);});
+    if(S.meta)pills();
+    if(S.tree){renderStatus();renderTree(false);renderProfile();}
+  }
+  el("lang-en").onclick=function(){if(LANG!=="en"){LANG="en";lang();}};
+  el("lang-ar").onclick=function(){if(LANG!=="ar"){LANG="ar";lang();}};
+  el("replay").onclick=replay;
+  el("reset").onclick=function(){
+    S.sel=null;S.filter="";el("q").value="";
+    S.fy=(S.meta&&S.meta.years[0])||null;S.q=null;
+    pills();refresh(true);
+  };
   Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(b){
-    b.onclick=function(){S.tab=b.getAttribute("data-tab");S.key=null;
-      Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(x){x.classList.toggle("on",x===b);});refresh();};});
-  get("/api/dash/meta").then(function(m){S.meta=m;S.fy=m.years[0]||null;pills();
+    b.onclick=function(){S.tab=b.getAttribute("data-tab");S.sel=null;
+      Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(x){x.classList.toggle("on",x===b);});
+      refresh(true);};});
+  el("q").oninput=function(){
+    S.filter=this.value.trim();
+    if(!S.tree)return;
+    if(S.filter&&S.tree.root.children&&S.tree.root.children.length<20){
+      var old={};S.tree.root.children.forEach(function(k){old[k.id]=k;});
+      loadChildren(S.tree.root,60).then(function(kids){
+        kids.forEach(function(k){var before=old[k.id];if(before){k.children=before.children;k.expanded=before.expanded;}S.tree.index[k.id]=k;});
+        renderTree(false);});
+      return;
+    }
+    renderTree(false);
+  };
+  get("/api/dash/meta").then(function(m){
+    S.meta=m;S.fy=m.years[0]||null;S.q=null;
+    lang();pills();
     var note=document.getElementById("dataNote");
-    if(note){ note.textContent = "Data: " + m.source.rows + " example invoices in this app's own database, each flagged as an example. Nothing is padded; the dashboard shows what the app has."; }
-    refresh();}).catch(function(e){el("statusLine").textContent=e.message;});
+    if(note){note.textContent="Data: "+m.source.rows+" example invoices in this app's own database, each flagged as an example. Nothing is padded; the dashboard shows what the app has.";}
+    refresh(true);
+  }).catch(function(e){el("statusLine").textContent=e.message;});
 })();
 </script>
 </body>

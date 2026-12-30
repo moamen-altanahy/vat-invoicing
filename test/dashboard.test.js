@@ -38,7 +38,8 @@ test('the dashboard page is its own route, in English, with no CDN', async () =>
   const r = await get('/dashboard');
   assert.equal(r.status, 200);
   assert.match(r.text, /<html lang="en"/);
-  for (const marker of ['id="segments"', 'id="tree"', 'id="pChart"', 'id="lang-ar"', '/api/dash/summary']) {
+  for (const marker of ['id="segments"', 'id="treeSvg"', 'id="pChart"', 'id="lang-ar"', 'id="replay"',
+                        '/api/dash/summary', '/api/dash/children']) {
     assert.ok(r.text.includes(marker), marker);
   }
   assert.ok(!/https?:\/\/cdn/i.test(r.text), 'the page must not depend on a CDN');
@@ -58,6 +59,28 @@ test('summary: invoiced minus collected is what is outstanding', async () => {
   assert.equal(k.collected, 1710);
   assert.equal(k.outstanding, k.invoiced - k.collected);
   assert.equal(k.collected_pct, 50);
+});
+
+test('the tree level carries its growth and its own label', async () => {
+  const r = await json('/api/dash/children?fy=2026&by=customer');
+  assert.ok(r.rows.length, 'the tree needs a first level');
+  const first = r.rows[0];
+  for (const key of ['key', 'label_en', 'label_ar', 'invoiced', 'collected', 'collected_pct', 'share_pct', 'growth_pp']) {
+    assert.ok(key in first, key);
+  }
+  assert.equal(first.collected_pct, Math.round((first.collected / first.invoiced) * 10000) / 100);
+});
+
+test('a level under one customer is smaller than the whole', async () => {
+  const whole = (await json('/api/dash/children?fy=2026&by=bucket')).rows;
+  const inside = (await json(`/api/dash/children?fy=2026&by=bucket&customer=${cust.id}`)).rows;
+  assert.ok(inside.length, 'a customer with invoices has aging buckets');
+  const sum = (rows) => rows.reduce((a, r) => a + r.invoiced, 0);
+  assert.ok(sum(inside) <= sum(whole) + 0.01);
+});
+
+test('the tree refuses a dimension it cannot group by', async () => {
+  assert.equal((await get('/api/dash/children?by=nope')).status, 400);
 });
 
 test('every breakdown sums to the summary it breaks down', async () => {
