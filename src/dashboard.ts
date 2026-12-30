@@ -426,7 +426,8 @@ const PAGE = String.raw`<!doctype html>
     <div style="overflow:auto"><table id="tbl"><thead></thead><tbody></tbody></table></div>
   </section>
   <footer>
-    <div><b style="display:block;color:var(--ink)">Moamen Altanahy</b>Invoicing and collections · 14% VAT · partial payments</div>
+    <div><b style="display:block;color:var(--ink)">Moamen Altanahy</b>Invoicing and collections · 14% VAT · partial payments
+      <div id="dataNote" style="margin-top:4px;color:#5f7c72"></div></div>
     <div><a href="/">The app</a> · <a href="/status">System status</a> · <a href="/api/dash/powerbi/fact_invoices.csv">Power BI export</a></div>
   </footer>
 </div>
@@ -513,7 +514,10 @@ const PAGE = String.raw`<!doctype html>
   Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(b){
     b.onclick=function(){S.tab=b.getAttribute("data-tab");S.key=null;
       Array.prototype.forEach.call(document.querySelectorAll("#tabs button"),function(x){x.classList.toggle("on",x===b);});refresh();};});
-  get("/api/dash/meta").then(function(m){S.meta=m;S.fy=m.years[0]||null;pills();refresh();}).catch(function(e){el("statusLine").textContent=e.message;});
+  get("/api/dash/meta").then(function(m){S.meta=m;S.fy=m.years[0]||null;pills();
+    var note=document.getElementById("dataNote");
+    if(note){ note.textContent = "Data: " + m.source.rows + " example invoices in this app's own database, each flagged as an example. Nothing is padded; the dashboard shows what the app has."; }
+    refresh();}).catch(function(e){el("statusLine").textContent=e.message;});
 })();
 </script>
 </body>
