@@ -554,7 +554,9 @@ export const PAGE = String.raw`<!doctype html>
 </div>
 <script>
 (function(){
-  var LANG="en";
+  // The choice survives the visit, and the digits follow it: English reads Western digits,
+  // Arabic reads Arabic-Indic ones.
+  var LANG=(function(){try{return localStorage.getItem("vat_lang")==="ar"?"ar":"en";}catch(e){return "en";}})();
   var S={fy:null,q:null,tab:"customer",meta:null,summary:null,trend:[],tree:null,sel:null,filter:"",invoices:[]};
   var T={
     en:{of:"of invoiced",collected:"Collected",whole:"All invoices",actual:"Collected",target:"Invoiced",
@@ -573,9 +575,10 @@ export const PAGE = String.raw`<!doctype html>
         periods:"الشهر بالشهر",gold:"المحصّل مقابل المفوتر"}
   };
   function t(k){return (T[LANG]&&T[LANG][k])||k;}
+  function digits(v){var s=String(v);if(LANG!=="ar")return s;return s.replace(/[0-9]/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[+d];}).replace(/\./g,"٫");}
   function el(i){return document.getElementById(i);}
-  function money(v){v=Number(v)||0;var a=Math.abs(v);if(a>=1e6)return "$"+(v/1e6).toFixed(2)+"M";if(a>=1e3)return "$"+(v/1e3).toFixed(1)+"K";return "$"+v.toFixed(0);}
-  function pct(v){return (v===null||v===undefined)?"—":(Math.round(v*10)/10)+"%";}
+  function money(v){v=Number(v)||0;var a=Math.abs(v);if(a>=1e6)return digits("$"+(v/1e6).toFixed(2)+"M");if(a>=1e3)return digits("$"+(v/1e3).toFixed(1)+"K");return digits("$"+v.toFixed(0));}
+  function pct(v){return (v===null||v===undefined)?"—":digits((Math.round(v*10)/10)+"%");}
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
   function get(u){return fetch(u).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();});}
 
@@ -601,7 +604,7 @@ export const PAGE = String.raw`<!doctype html>
   function count(node,target,dec){
     if(!node)return; var start=parseFloat(node.dataset.v||"0")||0,t0=performance.now();
     function step(now){var p=Math.min((now-t0)/700,1),e=1-Math.pow(1-p,3),val=start+(target-start)*e;
-      node.textContent=val.toFixed(dec); if(p<1)requestAnimationFrame(step); else node.dataset.v=String(target);}
+      node.textContent=digits(val.toFixed(dec)); if(p<1)requestAnimationFrame(step); else node.dataset.v=String(target);}
     requestAnimationFrame(step);
   }
   function animatePct(node,target){
@@ -836,8 +839,8 @@ export const PAGE = String.raw`<!doctype html>
     if(S.meta)pills();
     if(S.tree){renderStatus();renderTree(false);renderProfile();}
   }
-  el("lang-en").onclick=function(){if(LANG!=="en"){LANG="en";lang();}};
-  el("lang-ar").onclick=function(){if(LANG!=="ar"){LANG="ar";lang();}};
+  el("lang-en").onclick=function(){if(LANG!=="en"){LANG="en";try{localStorage.setItem("vat_lang","en");}catch(e){}lang();}};
+  el("lang-ar").onclick=function(){if(LANG!=="ar"){LANG="ar";try{localStorage.setItem("vat_lang","ar");}catch(e){}lang();}};
   el("replay").onclick=replay;
   el("reset").onclick=function(){
     S.sel=null;S.filter="";el("q").value="";
