@@ -8,6 +8,7 @@ import * as svc from './service.js';
 import { renderInvoicePdf } from './pdf.js';
 import { requestId, securityHeaders, jsonOnly, paging, PG_ERRORS } from './hardening.js';
 import { createRequire } from 'node:module';
+import { installDashboard } from './dashboard.js';
 // Operations kit: /health, /status, /status.json and the internal error sink (see ops/kit_node.cjs).
 const require = createRequire(import.meta.url);
 const kit = require('../ops/kit_node.cjs');
@@ -205,6 +206,9 @@ export function makeApp(pool) {
         statusFile: path.join(ROOT, 'status.json'),
         demoTxn: () => rollbackProbe(pool),
     });
+    // The analytics dashboard: its own route and its own files, after the operations kit and before
+    // the SPA catch-all, so /dashboard is a real page and not the app shell.
+    installDashboard(app, pool);
     // A recording is served from this project, and its absence is a JSON 404 - never the SPA page at
     // 200, which looks like a working link and shows nothing.
     app.get('/demo/video', (req, res) => {

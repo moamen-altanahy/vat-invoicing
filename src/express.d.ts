@@ -27,6 +27,8 @@ declare module 'express' {
     set(name: string, value: string): Res;
     status(code: number): Res;
     json(body: unknown): Res;
+    // the dashboard page and its CSV export send text, not JSON
+    send(body: string): Res;
     sendFile(path: string, opts?: { headers?: Record<string, string> }): void;
     on(event: 'finish', cb: () => void): void;
   }
