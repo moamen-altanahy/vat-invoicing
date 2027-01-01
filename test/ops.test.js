@@ -83,5 +83,5 @@ test('the operations routes are not shadowed by the page fallback', async () => 
   // /status is HTML on purpose, but it must be the status page, not the app's own page.
   const page = await get('/status');
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Production status/);
+  assert.match(await page.text(), /Nine sections, one per production item/);
 });
