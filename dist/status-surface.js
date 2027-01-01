@@ -31,10 +31,10 @@ async function numbers(statusFile) {
         try {
             const ctrl = new AbortController();
             const timer = setTimeout(() => ctrl.abort(), 2000);
-            const r = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+            const r = await fetch(url, { signal: ctrl.signal });
             clearTimeout(timer);
             if (r.ok) {
-                const parsed = await r.json();
+                const parsed = (await r.json());
                 const body = parsed && parsed.ci && parsed.ci.tests ? parsed.ci : parsed;
                 if (body && body.tests) {
                     cached = { at: now, data: body, source: 'live' };
