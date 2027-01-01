@@ -102,8 +102,15 @@ export function makeApp(pool: Pool): App {
       next();
       return;
     }
-    res.on('finish', () => {
-      if (res.statusCode >= 400) return; // a refused change changed nothing; the error sink has it
+    // The row has to exist by the time the caller has its answer. Writing it on 'finish' left a
+    // window in which a client that read the audit log straight after a 2xx saw the previous state
+    // - the flaky "one row per successful change" in CI was that window, not a missing write. So the
+    // insert is awaited before the answer is flushed; a failed insert still never fails the change.
+    const sendJson = res.json.bind(res);
+    let handled = false;
+    res.json = ((body: unknown) => {
+      if (handled || res.statusCode >= 400) return sendJson(body as never);
+      handled = true;
       pool
         .query('INSERT INTO audit (action, target, request_id, ip, detail) VALUES ($1,$2,$3,$4,$5)', [
           `${req.method} ${req.baseUrl}${req.path}`,
@@ -112,8 +119,10 @@ export function makeApp(pool: Pool): App {
           req.ip || null,
           JSON.stringify({ status: res.statusCode }),
         ])
-        .catch(() => {}); // never turn a logged change into a failed one
-    });
+        .catch(() => {}) // never turn a logged change into a failed one
+        .finally(() => sendJson(body as never));
+      return res;
+    }) as typeof res.json;
     next();
   });
   api.get('/health', async (req, res) => {
