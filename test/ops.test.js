@@ -36,12 +36,24 @@ test('status.json is served as JSON, even before CI writes it', async () => {
   assert.ok('generated' in body);
 });
 
-test('the status page is served and points at status.json', async () => {
+test('the status page is served with its nine sections and reads /api/status', async () => {
   const r = await get('/status');
   assert.equal(r.status, 200);
   const html = await r.text();
-  assert.match(html, /Production status/);
-  assert.match(html, /status\.json/);
+  assert.match(html, /vat-invoicing . Status|vat-invoicing \u00b7 Status/);
+  assert.equal((html.match(/box\.appendChild\(section\(/g) || []).length, 9);
+  assert.match(html, /\/api\/status/);
+});
+
+test('the status payload carries what each of the nine sections needs', async () => {
+  const r = await json('/api/status');
+  assert.equal(r.status, 200);
+  assert.equal(r.body.live.status, 'ok');
+  assert.equal(r.body.live.checks.db.ok, true);
+  assert.ok(r.body.ci.tests.total > 0);
+  assert.ok(r.body.ci.coverage.lines > 0);
+  assert.equal(r.body.axes.real_data.status, 'verified');
+  assert.equal(r.body.axes.demo_video.url, '/demo/video');
 });
 
 test('the error sink stores a report and refuses an empty one', async () => {
