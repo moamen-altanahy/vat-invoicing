@@ -47,6 +47,15 @@ code{background:#eef4f4;padding:1px 5px;border-radius:5px;font-size:.85rem}
 <script>
 function el(t,c,x){var n=document.createElement(t); if(c)n.className=c; if(x!=null)n.textContent=x; return n;}
 function lnk(href,text){var n=document.createElement('a'); n.href=href; n.textContent=text; n.rel='noopener'; return n;}
+var BOX=null;
+function refreshBadge(){
+  if(!BOX) return;
+  var ob=document.getElementById('overall'); if(!ob) return;
+  var pend=BOX.querySelectorAll('section.pending').length;
+  if(ob.dataset.health==='bad'){ ob.className='badge bad'; ob.textContent='Degraded'; return; }
+  ob.className='badge '+(pend?'pending':'ok');
+  ob.textContent = pend ? (pend+' of 9 items pending') : 'All checks passing';
+}
 function section(n,title,value,why,evidence,ok){
   var s=el('section', ok?'':'pending');
   var h=el('h2',null,title); h.appendChild(el('span','n',n+' / 9')); s.appendChild(h);
@@ -62,13 +71,15 @@ fetch('/api/status').then(function(r){return r.json();}).then(function(payload){
   var ci=s.ci||{}, live=s.live||{}, t=ci.tests||{}, c=ci.coverage||{}, l=ci.load||{}, ax=s.axes||{};
   var healthy = live.status==='ok';
   var ob=document.getElementById('overall');
+  ob.dataset.health = healthy ? 'ok' : 'bad';
   ob.className='badge '+(healthy?'ok':'bad');
   ob.textContent = healthy ? 'All checks passing' : 'Degraded';
   document.getElementById('health').textContent = healthy ? 'health ok' : 'health degraded';
   var db = (live.checks&&live.checks.db)||null;
   document.getElementById('checked').textContent = 'checked '+(live.checkedAt||'')+(db&&db.ms!=null?' · database '+db.ms+' ms':'')+(live.commit?' · commit '+String(live.commit).slice(0,7):'');
   var run = ci.runUrl ? {href:ci.runUrl, text:'the CI run '+ci.runId} : {text:'no CI run has written the numbers yet'};
-  var box=document.getElementById('sections'); box.innerHTML='';
+  var box=document.getElementById('sections'); BOX=box; box.innerHTML='';
+  if(window.MutationObserver){ new MutationObserver(function(){ refreshBadge(); }).observe(box, {childList:true}); }
   var dbcheck=(live.checks&&live.checks.db)||null;
   var real = ax.real_data || {};
   box.appendChild(section(1,'A real database and a real API', real.value || (dbcheck&&dbcheck.ok? 'PostgreSQL behind the API':'not verified yet'),

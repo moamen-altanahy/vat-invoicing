@@ -52,8 +52,13 @@ test('the status payload carries what each of the nine sections needs', async ()
   assert.equal(r.body.live.checks.db.ok, true);
   assert.ok(r.body.ci.tests.total > 0);
   assert.ok(r.body.ci.coverage.lines > 0);
-  assert.equal(r.body.axes.real_data.status, 'verified');
+  // every one of the nine sections reads its value from an axis; a missing axis is a Pending row
+  for (const axis of ['real_data', 'staging', 'security', 'monitoring', 'docs', 'seed_data', 'demo_video']) {
+    assert.ok(r.body.axes[axis], `the payload is missing the ${axis} axis`);
+    assert.equal(r.body.axes[axis].status, 'verified', `the ${axis} axis is not verified`);
+  }
   assert.equal(r.body.axes.demo_video.url, '/demo/video');
+  assert.ok(r.body.axes.staging.url, 'the staging axis must name the host it checked');
 });
 
 test('the error sink stores a report and refuses an empty one', async () => {
