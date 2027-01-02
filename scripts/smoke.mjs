@@ -39,6 +39,23 @@ async function get(path, headers = {}) {
   console.log(`health ${HEALTH} -> ${health.status} ${health.body.slice(0, 200)}`);
   if (health.status !== 200 || !ok) failures.push(`health answered ${health.status}`);
 
+  // The status page must not wear "All checks passing" over rows with no evidence behind them:
+  // every one of its nine sections reads an axis, so a missing axis is a Pending row. The axes file
+  // has to be inside the function bundle for this to pass, which is exactly what a green build in
+  // CI cannot tell you.
+  const st = await get('/api/status');
+  try {
+    const j = JSON.parse(st.body);
+    const axes = j.axes || {};
+    const missing = ['real_data', 'staging', 'security', 'monitoring', 'docs', 'seed_data', 'demo_video']
+      .filter((a) => !axes[a] || axes[a].status !== 'verified');
+    console.log(`status /api/status -> ${st.status} axes missing: ${missing.length ? missing.join(', ') : 'none'}`);
+    if (st.status !== 200) failures.push(`status payload answered ${st.status}`);
+    else if (missing.length) failures.push('status axes not verified: ' + missing.join(', '));
+  } catch (e) {
+    failures.push('status payload did not parse');
+  }
+
   if (DATA) {
     const headers = {};
     if (HEADER) {
