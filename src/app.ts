@@ -10,6 +10,7 @@ import { renderInvoicePdf } from './pdf.js';
 import { requestId, securityHeaders, jsonOnly, paging, PG_ERRORS } from './hardening.js';
 import { createRequire } from 'node:module';
 import { installDashboard } from './dashboard.js';
+import { installStatusApi } from './status-surface.js';
 import type { Pool } from './db.js';
 
 // Operations kit: /health, /status, /status.json and the internal error sink (see ops/kit_node.cjs).
@@ -247,6 +248,14 @@ export function makeApp(pool: Pool): App {
     dbCheck: () => pool.query('SELECT 1'),
     statusFile: path.join(ROOT, 'status.json'),
     demoTxn: () => rollbackProbe(pool),
+  });
+
+  // The nine-section status page reads one payload: the CI record, the checks this request ran,
+  // and the axes in docs/axes.json. /status itself is served by the operations kit above.
+  installStatusApi(app, {
+    appName: 'vat-invoicing',
+    dbCheck: () => pool.query('SELECT 1'),
+    statusFile: 'status.json',
   });
 
   // The analytics dashboard: its own route and its own files, after the operations kit and before

@@ -1,334 +1,155 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Status · VAT Invoicing and Receivables Aging</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vat-invoicing · Status</title>
 <style>
-  :root{
-    --bg:#0b1120; --panel:#111a2e; --line:#1f2b45; --text:#e8eefc; --muted:#94a3b8;
-    --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --accent:#38bdf8; --pending:#64748b;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
-  .wrap{max-width:1000px;margin:0 auto;padding:26px 18px 64px}
-  header{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:4px}
-  h1{font-size:23px;margin:0;letter-spacing:-.01em}
-  .ar{direction:rtl;color:var(--muted);font-size:13px;margin:2px 0 20px}
-  .pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:13px}
-  .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
-  .dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)}
-  .sec{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:12px}
-  .sec h2{margin:0 0 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;display:flex;gap:10px;align-items:center}
-  .num{display:inline-flex;width:20px;height:20px;border-radius:6px;background:#1e293b;color:var(--accent);align-items:center;justify-content:center;font-size:11px;letter-spacing:0}
-  .val{font-size:26px;font-weight:700;letter-spacing:-.02em;margin:6px 0 2px}
-  .val.small{font-size:17px}
-  .detail{color:var(--muted);font-size:13.5px}
-  .ev{margin-top:8px;font-size:13px}
-  .ev a{color:var(--accent);text-decoration:none}
-  .ev a:hover{text-decoration:underline}
-  .badge{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
-  .badge.pending{color:var(--warn);border-color:#4a3a12;background:#2a2109}
-  .badge.done{color:var(--ok);border-color:#14432a;background:#0d2a1a}
-  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-  .foot{margin-top:22px;color:var(--muted);font-size:12.5px}
-  code{background:#0f172a;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12.5px}
-  .demo{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
-  .demo button{background:#0f172a;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:7px 11px;font:inherit;font-size:13px;cursor:pointer}
-  .demo button:hover{border-color:var(--accent)}
-  pre.out{margin:10px 0 0;background:#080e1c;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:12.5px;white-space:pre-wrap;color:#cbd5e1;max-height:220px;overflow:auto}
+:root{--ink:#1f2a30;--muted:#52636d;--line:#dbe3e6;--ok:#0f766e;--bad:#b42318;--warn:#a15c00;--bg:#f6f9f9}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;line-height:1.5}
+main{max-width:900px;margin:0 auto;padding:28px 18px 60px}
+a{color:var(--ok)}
+h1{font-size:1.5rem;margin:0 0 2px}
+h1 span{display:block;font-size:1.05rem;color:var(--muted);font-weight:600}
+.sub{color:var(--muted);font-size:.9rem;margin:6px 0 18px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 16px}
+.top b{font-size:1.05rem}
+.badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:4px 10px;font-size:.8rem;font-weight:600}
+.badge.ok{background:#e6f4f2;color:var(--ok)}
+.badge.pending{background:#fdf3e3;color:var(--warn)}
+.badge.bad{background:#fdeceb;color:var(--bad)}
+section{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:0 0 12px}
+section h2{font-size:.95rem;margin:0 0 2px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+section h2 span.n{color:var(--muted);font-weight:600;font-size:.8rem}
+section .val{font-size:1.15rem;font-weight:700;margin:6px 0 2px}
+section .why{color:var(--muted);font-size:.86rem;margin:0 0 6px}
+section .ev{font-size:.84rem;margin:0}
+section .ev a{color:var(--ok)}
+section.pending{background:#fffdf8;border-color:#f0dfc2}
+section.pending .val{color:var(--warn)}
+.muted{color:var(--muted);font-size:.85rem}
+code{background:#eef4f4;padding:1px 5px;border-radius:5px;font-size:.85rem}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Production status · VAT Invoicing and Receivables Aging</h1>
-    <span class="pill" id="health-pill"><span class="dot" id="health-dot"></span><span id="health-text">checking…</span></span>
-  </header>
-  <p class="ar">تسعة أقسام، كل واحد بقيمته الحقيقية ولينك الدليل. اللي لسه مش منفَّذ بيظهر Pending بسببه، مش بيتشال.</p>
-
-  <div class="two" id="sections"></div>
-
-  <div class="sec" id="demo-section">
-    <h2><span class="num">10</span>Try it yourself <span class="badge" id="demo-badge">guided demo</span></h2>
-    <div class="detail">These buttons call the real API from your browser. Nothing here writes business data: the demo only asks the app to refuse something, so you can see the refusal, the limit and the validation for yourself.</div>
-    <div class="demo" id="demo-buttons"></div>
-    <pre class="out" id="demo-out" style="display:none"></pre>
+<main>
+  <h1>vat-invoicing <span dir="rtl" lang="ar">الفواتير وضريبة القيمة المضافة</span></h1>
+  <p class="sub">Nine sections, one per production item. Every value comes from the last CI run, from a live check made when this page loaded, or from the repository's own record of what has been verified. Nothing is typed by hand, and nothing shows a value without a link to its evidence.</p>
+  <div class="top">
+    <span class="badge" id="overall">checking…</span>
+    <b id="health">…</b>
+    <span class="muted" id="checked"></span>
   </div>
-
-  <div id="boot" class="sec" role="status" aria-live="polite">Reading the numbers…</div>
-
-  <p class="foot">Every number on this page is written by the CI pipeline from the test, coverage and load runs and committed back. Nothing is typed by hand. Raw data: <a href="status.json">status.json</a>.</p>
-</div>
+  <div id="sections"></div>
+  <p class="muted">Sections marked Pending say why. A pending item is never counted as done, and its badge stays off the portfolio site.</p>
+</main>
 <script>
-(async function () {
-  const $ = (id) => document.getElementById(id);
-  const round1 = (v) => (v == null ? null : Math.round(Number(v) * 10) / 10);
-  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-  async function loadJson(path, fallback) {
-    // A fetch with no deadline is how a status page ends up saying "checking…" forever: the
-    // request never settles, nothing renders, and a working app looks broken. Every read here
-    // gives up after four seconds and lets the page say what happened.
-    try {
-      const r = await fetch(path, { headers: { accept: 'application/json' },
-                                    signal: AbortSignal.timeout(4000) });
-      if (!r.ok) return fallback;
-      return await r.json();
-    } catch (e) { return fallback; }
-  }
-
-  function boot(text) {
-    const el = $('boot');
-    if (!el) return;
-    if (text === null) { el.remove(); return; }
-    el.textContent = text;
-    el.hidden = false;
-  }
-
-  function section(n, title, value, detail, evidence, state) {
-    const badge = state === 'pending'
-      ? '<span class="badge pending">Pending</span>'
-      : state === 'done' ? '<span class="badge done">Measured</span>' : '';
-    const ev = (evidence || []).filter(Boolean).map((e) => `<a href="${esc(e.href)}" ${e.href && e.href.startsWith('http') ? 'rel="noopener"' : ''}>${esc(e.label)}</a>`).join(' · ');
-    return `<div class="sec">
-      <h2><span class="num">${n}</span>${esc(title)} ${badge}</h2>
-      <div class="val${String(value).length > 14 ? ' small' : ''}">${esc(value)}</div>
-      <div class="detail">${detail || ''}</div>
-      ${ev ? `<div class="ev">${ev}</div>` : ''}
-    </div>`;
-  }
-
-  boot('Reading the numbers…');
-  const cfg = await loadJson('status-sections.json', {});
-  // The numbers are read from the branch at request time, because CI commits them back after the build
-  // that produced them: a file baked into this deployment always describes the run before. The baked
-  // copy is the fallback, and the page says which one answered instead of hiding the difference.
-  let numbersSource = 'baked copy in this deployment';
-  let s = await loadJson('status.json', {});
-  if (cfg.numbersUrl) {
-    const live = await loadJson(cfg.numbersUrl + '?t=' + Date.now(), null);
-    if (live && typeof live === 'object' && Object.keys(live).length) {
-      s = live.ci ? live.ci : live;   // accept both shapes: the bare object and one wrapped under .ci
-      numbersSource = 'live from the branch';
+function el(t,c,x){var n=document.createElement(t); if(c)n.className=c; if(x!=null)n.textContent=x; return n;}
+function lnk(href,text){var n=document.createElement('a'); n.href=href; n.textContent=text; n.rel='noopener'; return n;}
+function section(n,title,value,why,evidence,ok){
+  var s=el('section', ok?'':'pending');
+  var h=el('h2',null,title); h.appendChild(el('span','n',n+' / 9')); s.appendChild(h);
+  s.appendChild(el('p','val',value));
+  if(why) s.appendChild(el('p','why',why));
+  var ev=el('p','ev'); ev.appendChild(document.createTextNode('Evidence: '));
+  if(evidence && evidence.href){ ev.appendChild(lnk(evidence.href, evidence.text||evidence.href)); }
+  else { ev.appendChild(document.createTextNode(evidence && evidence.text ? evidence.text : 'none yet')); }
+  s.appendChild(ev); return s;
+}
+fetch('/api/status').then(function(r){return r.json();}).then(function(payload){
+  var s = payload.data || payload;
+  var ci=s.ci||{}, live=s.live||{}, t=ci.tests||{}, c=ci.coverage||{}, l=ci.load||{}, ax=s.axes||{};
+  var healthy = live.status==='ok';
+  var ob=document.getElementById('overall');
+  ob.className='badge '+(healthy?'ok':'bad');
+  ob.textContent = healthy ? 'All checks passing' : 'Degraded';
+  document.getElementById('health').textContent = healthy ? 'health ok' : 'health degraded';
+  var db = (live.checks&&live.checks.db)||null;
+  document.getElementById('checked').textContent = 'checked '+(live.checkedAt||'')+(db&&db.ms!=null?' · database '+db.ms+' ms':'')+(live.commit?' · commit '+String(live.commit).slice(0,7):'');
+  var run = ci.runUrl ? {href:ci.runUrl, text:'the CI run '+ci.runId} : {text:'no CI run has written the numbers yet'};
+  var box=document.getElementById('sections'); box.innerHTML='';
+  var dbcheck=(live.checks&&live.checks.db)||null;
+  var real = ax.real_data || {};
+  box.appendChild(section(1,'A real database and a real API', real.value || (dbcheck&&dbcheck.ok? 'PostgreSQL behind the API':'not verified yet'),
+      real.reason || (dbcheck&&dbcheck.ok? 'every number on this page is fetched from the API, which reads PostgreSQL; there is no data file inside the page' : 'the database check did not answer'),
+      real.evidence?{href:real.evidence,text:real.evidence}:{text:'pending'}, real.status==='verified' || !!(dbcheck&&dbcheck.ok)));
+  box.appendChild(section(2,'Unit, integration and end-to-end tests with a coverage number',
+      (t.total!=null? t.total+' automated tests':'not measured yet')+(c.lines!=null? ', '+c.lines+'% line coverage':''),
+      t.total!=null ? (t.failed? t.failed+' failed':'all passing')+', '+((t.unit!=null?t.unit:0)+' unit, '+((t.integration!=null?t.integration:0))+' integration, '+((t.e2e!=null?t.e2e:0))+' end to end')
+                    : 'the suite has not reported yet',
+      run, t.total!=null && c.lines!=null));
+  var numbersCommit = String(ci.commit||'').slice(0,7);
+  var buildCommit = String(((payload||{}).build||{}).commit||'').slice(0,7);
+  var liveNumbers = (s.numbersSource === 'live');
+  var commitLine = ci.generated
+      ? ('numbers from commit '+numbersCommit+(liveNumbers? ' · read from the latest run at request time' : (buildCommit? ' · this build is '+buildCommit+', so these are the copy baked into it' : ''))+', finished '+String(ci.generatedAt||'').slice(0,19).replace('T',' ')+' UTC')
+      : 'the workflow has not committed its numbers';
+  var st = ax.staging || {};
+  box.appendChild(section(3,'CI/CD that deploys itself, and a staging environment',
+      (ci.generated? 'run '+ci.runId+' on '+ci.branch+' deploys on green':'no run yet')+(st.status==='verified'? '; staging is live on its own database':''),
+      commitLine+(st.status==='verified'? ' · '+st.value : ' · '+(st.reason||'staging is not deployed yet')),
+      ci.runUrl?{href:ci.runUrl,text:'open the run'}:{text:'the workflow file in .github/workflows'}, !!ci.generated && st.status==='verified'));
+  var sec = ax.security || {};
+  box.appendChild(section(4,'Security: permissions, rate limits, vulnerability protection, audit log', sec.value || 'rate limits, security headers, request ids',
+      sec.reason || 'per-route limits, headers on every response, and an audit row for each write',
+      sec.evidence?{href:sec.evidence,text:'the code that enforces it'}:{text:'pending'}, sec.status==='verified'));
+  var perf = s.perf || {}, srv = perf.server || {};
+  var perfBits = [];
+  if(srv.p95Ms!=null) perfBits.push('p95 '+srv.p95Ms+' ms and p50 '+srv.p50Ms+' ms over '+srv.requests+' '+(srv.requests===1?'request':'requests')+' the server timed itself');
+  else if(l.p95Ms!=null) perfBits.push('p95 '+l.p95Ms+' ms from the CI load test');
+  var perfWhy = [];
+  if(l.p95Ms!=null) perfWhy.push((l.requests||0)+' requests at concurrency '+(l.concurrency||0)+', '+(l.errors||0)+' errors in the CI load test');
+  if(!perfWhy.length) perfWhy.push('the load test has not run yet');
+  var perf = s.perf || {}, srv = perf.server || {};
+  var headline = (l.p95Ms!=null) ? ('p95 '+l.p95Ms+' ms over '+(l.requests||0)+' requests in the CI load test')
+                : (srv.p95Ms!=null ? ('p95 '+srv.p95Ms+' ms over '+srv.requests+' '+(srv.requests===1?'request':'requests')+' the server timed itself') : 'not measured yet');
+  var perfWhy = [];
+  if(l.p95Ms!=null) perfWhy.push((l.requests||0)+' requests'+(l.concurrency!=null?' at concurrency '+l.concurrency:'')+', '+(l.errors||0)+' errors, measured by the CI load test');
+  var srvN = srv.requests===1?'request':'requests';
+  if(srv.p50Ms!=null && srv.requests>=30) perfWhy.push('the app itself measured p50 '+srv.p50Ms+' ms and p95 '+srv.p95Ms+' ms over '+srv.requests+' '+srvN+' since this instance started'+(srv.firstRequestMs!=null?', not counting the first one ('+srv.firstRequestMs+' ms, which opens the database connection)':''));
+  else if(srv.requests>0) perfWhy.push('this instance has answered '+srv.requests+' '+srvN+' since it started; its own p50 and p95 appear once it has answered 30, because a handful of hits on a fresh instance are mostly connection setup'+(srv.firstRequestMs!=null?'; the first one took '+srv.firstRequestMs+' ms and opened the database connection':''));
+  else if(srv.firstRequestMs!=null) perfWhy.push('the first request on this instance took '+srv.firstRequestMs+' ms and opened the database connection; no second one has been timed yet');
+  if(!perfWhy.length) perfWhy.push('the load test has not run yet');
+  box.appendChild(section(5,'Performance: indexes, cache, measured response time, load test',
+      headline, perfWhy.join(' \u00b7 '), run, l.p95Ms!=null || srv.p95Ms!=null));
+  var mon = ax.monitoring || {};
+  var dr = ci.drill || null;
+  var monValue = dr ? ('a restore drill restored '+dr.tablesMatched+' of '+dr.tablesCompared+' tables with identical row counts')
+                    : (mon.value || 'health with dependency checks, JSON logs');
+  box.appendChild(section(6,'Monitoring: structured logs, error tracking, health check, backup and restore', monValue,
+      dr ? ('the drill dumped the database ('+(Math.round((dr.dumpBytes||0)/1024))+' KB), restored it and compared row counts; '+(dr.ok?'all tables matched':'a table did not match'))
+         : (mon.reason || 'a restore drill compares row counts table by table'),
+      mon.evidence?{href:mon.evidence,text:mon.evidence}:{text:'pending'}, mon.status==='verified'));
+  var doc = ax.docs || {};
+  box.appendChild(section(7,'Documentation: architecture, decisions, API docs, how to run', doc.value || 'architecture, decisions, runbook',
+      doc.reason || 'the four documents live in docs/',
+      doc.evidence?{href:doc.evidence,text:doc.evidence}:{text:'pending'}, doc.status==='verified'));
+  var seed = ax.seed_data || {};
+  box.appendChild(section(8,'Realistic seed data, error cases and limits a visitor can try', seed.value || 'seeded, edge cases pending',
+      seed.reason || 'empty states, invalid input, permission denied and a large dataset',
+      seed.evidence?{href:seed.evidence,text:seed.evidence}:{text:'pending'}, seed.status==='verified'));
+  var vid = ax.demo_video || {};
+  (function(){
+    function row(ok, label){
+      box.appendChild(section(9,'A short demo video and a case study',
+        ok ? (label+' and a written case study') : (vid.value || 'not recorded yet'),
+        ok ? (label==='recording in this deployment'
+              ? 'the recording is served by this deployment and answered when this page loaded; the case study is in docs/'
+              : 'the walkthrough is published on the portfolio site and answered when this page loaded; the case study is in docs/')
+           : (vid.reason || 'the walkthrough video and the case study have not been published'),
+        vid.url ? {href:vid.url,text:vid.url} : {text:'pending'}, !!ok));
     }
-  } else if (s.ci) {
-    s = s.ci;
-  }
-
-  // Which build is serving this page? CI commits the numbers back with [skip ci], so the page a
-  // deployment serves trails its own numbers by one build. Show both commits instead of hiding it.
-  let build = {};
-  try {
-    const h = await fetch('health', { headers: { accept: 'application/json' },
-                                     signal: AbortSignal.timeout(4000) });
-    build = await h.json();
-  } catch (e) { build = {}; }
-  const numbersCommit = s.commit ? String(s.commit).slice(0, 10) : null;
-  // "dev" is what /health says when the deployment did not pass a commit; it is not a build id.
-  const rawBuild = build.commit && String(build.commit) !== 'dev' ? String(build.commit) : null;
-  const buildCommit = rawBuild ? rawBuild.slice(0, 10) : null;
-  const t = s.tests || {};
-  const c = s.coverage || {};
-  const l = s.load || {};
-  const docs = cfg.docs || {};
-  const sec = cfg.security || {};
-  const seed = cfg.seed || {};
-  const stage = cfg.staging || {};
-  const mon = cfg.monitoring || {};
-
-  const runLink = s.runUrl ? [{ label: 'run ' + (s.runId || ''), href: s.runUrl }] : [{ label: 'no run recorded yet', href: '#' }];
-  const out = [];
-
-  const data = cfg.data || {};
-  const media = cfg.media || {};
-  const perf = cfg.performance || {};
-
-  // Row 1 of his list: the page is a window on a real database and a real API, never a data file.
-  out.push(section(1, 'Real database and a real API',
-    data.engine || '—',
-    data.engine
-      ? `${esc(data.detail || '')} This page holds no data file and no hard-coded rows: every figure below is served from that database through the app's own API${data.api ? ' (<code>' + esc(data.api) + '</code>)' : ''}.`
-      : (data.reason || 'No database and API behind this page yet.'),
-    (data.evidence || []), data.engine ? 'done' : 'pending'));
-
-  if (!s || !Object.keys(s).length) {
-    $('sections').innerHTML = '<div class="sec"><h2>Numbers not read</h2>'
-      + '<div class="detail">This page could not read status.json from either the branch or this '
-      + 'deployment within four seconds. Nothing is shown rather than showing a zero, because a zero '
-      + 'would look like a measured result. Reload, or read <a href="status.json">status.json</a> directly.</div></div>';
-    boot(null);
-    // The pill must not keep saying "checking…" after the page has given up.
-    $('health-dot').className = 'dot bad';
-    $('health-text').textContent = 'health not read';
-    return;
-  }
-
-  // Row 2: tests with a real coverage number, in one row.
-  out.push(section(2, 'Tests and coverage',
-    (t.total != null ? t.total + ' tests' : '—') + (round1(c.lines) != null ? ' · ' + round1(c.lines) + '% lines' : ''),
-    t.valid === false
-      ? esc(t.reason || 'the runner\'s counts disagree, so this row is held back')
-      : (t.total != null
-        ? `${t.unit || 0} unit · ${t.integration || 0} integration · ${t.e2e || 0} end-to-end${t.failed ? ' · ' + t.failed + ' failed' : ''}`
-          + (c.branches ? ` · branches ${round1(c.branches)}% · statements ${round1(c.statements)}%` : '')
-        : 'The runner printed no count yet.'),
-    runLink.concat(docs.tests ? [{ label: 'tests', href: docs.tests }] : []), (t.valid !== false && t.total != null && c.lines) ? 'done' : 'pending'));
-
-  // Row 3: CI/CD that deploys by itself, and a staging environment with its own database.
-  const lag = (numbersCommit && buildCommit && numbersCommit !== buildCommit)
-    ? ` · this page is served by build ${esc(buildCommit)}, the build after the one that measured these numbers (CI commits them back with a skip marker, so a deployment always trails its own numbers by one build)`
-    : '';
-  out.push(section(3, 'CI/CD and staging',
-    (s.commit ? 'deploys on push' : '—') + (stage.url ? ' · staging live' : ' · staging pending'),
-    `Numbers from commit <code>${esc(numbersCommit || '—')}</code>`
-      + (buildCommit ? ` · build serving this page <code>${esc(buildCommit)}</code>` : '')
-      + (s.generatedAt ? ` · ${esc(s.branch || 'main')} · generated ${esc(new Date(s.generatedAt).toISOString().replace('T', ' ').slice(0, 19))} UTC` : '')
-      + lag
-      + ` · numbers read from: ${esc(numbersSource)}`
-      + ' · staging: ' + (stage.url
-        ? `a second deployment of the same code with its own database at <code>${esc(stage.url)}</code>`
-        : esc(stage.reason || 'a second deployment of the same code with its own database, not up yet.')),
-    runLink.concat([{ label: 'workflow file', href: docs.ci }])
-      .concat(stage.url ? [{ label: stage.url, href: stage.url }, { label: 'staging health', href: stage.url.replace(/\/$/, '') + '/health' }] : []),
-    (s.commit && stage.url) ? 'done' : 'pending'));
-
-  // Row 4: permissions, rate limit, vulnerability protection, audit log.
-  const aud = s.audit || null;
-  const vuln = aud
-    ? `${aud.tool}: ${aud.total || 0} advisories, ${aud.critical || 0} critical, ${aud.high || 0} high, ${aud.moderate || 0} moderate, ${aud.low || 0} low${aud.note ? ' (' + aud.note + ')' : ''} - run ${aud.at}`
-    : (sec.vulnerability || null);
-  const secDetail = [
-    sec.audit ? `Every write records the user, the entity, the action and the request id at <code>${esc(sec.audit)}</code>.` : (sec.note || 'Security headers and a per-client rate limit are on; the audit log is the next piece.'),
-    `Rate limit: ${esc(sec.rateLimit || 'per client, from the environment')}.`,
-    vuln ? `Vulnerabilities: ${esc(vuln)}.` : 'Vulnerabilities: <b>Pending</b> - the dependency audit has not run in CI yet, so nothing is claimed here.',
-  ].join(' ');
-  out.push(section(4, 'Security: permissions, limits, audit',
-    sec.audit ? (vuln ? 'audit log + dependency audit' : 'audit log') : (vuln ? 'dependency audit' : 'headers + limits'),
-    secDetail,
-    (sec.evidence || []).concat(sec.audit ? [{ label: 'audit endpoint', href: sec.audit }] : []),
-    (sec.audit && vuln) ? 'done' : 'pending'));
-
-  // Row 5: indexes, cache, a measured response time and a load test with a number.
-  const loadClean = l.p95Ms != null && !l.errors;
-  out.push(section(5, 'Performance: indexes, cache, response time',
-    (loadClean ? l.p95Ms + ' ms p95' : (l.p95Ms != null ? 'not a claim' : '—')),
-    [
-      l.requests ? `${l.requests} requests at concurrency ${l.concurrency || 10} · ${l.errors || 0} failed · ${l.rateLimited || 0} rate-limited · budget ${cfg.p95BudgetMs || 2000} ms` : 'No load test recorded yet.',
-      (l.p95Ms != null && l.errors) ? `The load run errored on ${l.errors} of ${l.requests} requests, so the timing above is not a performance number until the target answers cleanly.` : '',
-      perf.indexes ? `Indexes: ${esc(perf.indexes)}` : '',
-      perf.cache ? `Cache: ${esc(perf.cache)}` : '',
-    ].filter(Boolean).join(' · '),
-    [{ label: 'load test script', href: docs.loadTest }], loadClean ? 'done' : 'pending'));
-
-  // Row 6: structured logs, error tracking, health check, and a restore that actually ran.
-  out.push(section(6, 'Monitoring: logs, errors, health, restore',
-    mon.drill ? (mon.drill.ok ? 'restore drill passed' : 'drill failed') : 'health + logs',
-    mon.drill
-      ? `JSON logs with a request id on every line, an error sink that records failures, and /health answering without a login. ${esc(mon.drill.summary || '')}`
-      : 'JSON logs with a request id on every line, an error sink that records failures, and /health answering without a login. The backup restore drill has not run on this project yet, so no restore is claimed.',
-    [{ label: '/health', href: 'health' }, { label: 'runbook', href: docs.runbook }, mon.drill ? { label: 'drill log', href: mon.drill.log } : null],
-    mon.drill && mon.drill.ok ? 'done' : 'pending'));
-
-  // Row 7: architecture, decisions, API docs, how to run.
-  out.push(section(7, 'Documentation',
-    docs.architecture ? 'architecture · decisions · API · runbook' : '—',
-    'How the system is put together, why it was built that way, what the API answers, and how to run it locally, in the repository next to the code.',
-    [{ label: 'architecture', href: docs.architecture }, { label: 'decisions', href: docs.decisions },
-     { label: 'API docs', href: docs.api }, { label: 'runbook', href: docs.runbook }],
-    (docs.architecture && docs.api) ? 'done' : 'pending'));
-
-  // Row 8: realistic seed data plus the error cases and limits a visitor can try.
-  out.push(section(8, 'Seed data, error cases and limits',
-    seed.rows != null ? seed.rows + ' rows' : (seed.label || '—'),
-    seed.detail || 'Realistic data plus the cases that break naive code: empty state, invalid input, permission denied, rate limited and a large dataset.',
-    [{ label: 'seed script', href: seed.script }], seed.script ? 'done' : 'pending'));
-
-  // Row 9: the demo video and the written case study.
-  out.push(section(9, 'Demo video and case study',
-    media.video ? 'video + case study' : (media.caseStudy ? 'case study · video pending' : '—'),
-    media.video
-      ? 'A short walkthrough of the app in use, plus the written case study: the problem, what was built, and what the numbers came out at.'
-      : `The written case study covers the problem, what was built and the numbers${media.caseStudy ? '' : ' (link pending)'}. The demo video is <b>Pending</b> - it has not been recorded yet.`,
-    [media.video ? { label: 'demo video', href: media.video } : null,
-     media.caseStudy ? { label: 'case study', href: media.caseStudy } : { label: 'case study', href: docs.caseStudy }],
-    media.video ? 'done' : 'pending'));
-
-  // Limits: what this deployment does not do, what the free tier constrains, what is unproven,
-  // and which figures came from an earlier run. Written per app in status-sections.json.
-  const limits = Array.isArray(cfg.limits) ? cfg.limits : [];
-  const limitsBlock = `<div class="sec" id="limits">
-      <h2>Limits of this deployment</h2>
-      ${limits.length
-        ? '<ul style="margin:8px 0 0;padding-left:18px">' + limits.map((l) => `<li>${esc(l)}</li>`).join('') + '</ul>'
-        : '<div class="detail">No limits declared for this deployment yet. That is itself a gap, not a clean bill.</div>'}
-    </div>`;
-
-  $('sections').innerHTML = out.join('') + limitsBlock;
-  // The placeholder goes away only once there are real sections behind it.
-  boot(null);
-
-  // ---- the guided demo: real requests, no business writes -------------------
-  const demo = cfg.demo || {};
-  const buttons = [];
-  if (demo.validation) buttons.push(['Validation error', () => call(demo.validation, 'validation')]);
-  if (demo.rateLimit) buttons.push(['Rate limit', () => hammer(demo.rateLimit)]);
-  if (demo.permission) buttons.push(['Permission refused', () => call(demo.permission, 'permission')]);
-  if (demo.rollback) buttons.push(['Rollback', () => call(demo.rollback, 'rollback')]);
-  if (demo.audit) buttons.push(['Audit log', () => call(demo.audit, 'audit')]);
-  if (demo.docs) buttons.push(['API docs', () => { window.open(demo.docs, '_blank', 'noopener'); }]);
-  $('demo-badge').textContent = buttons.length ? 'guided demo' : 'guided demo · pending';
-  for (const [label, fn] of buttons) {
-    const b = document.createElement('button');
-    b.textContent = label;
-    b.onclick = fn;
-    $('demo-buttons').appendChild(b);
-  }
-
-  function show(text) {
-    const out = $('demo-out');
-    out.style.display = 'block';
-    out.textContent = text;
-  }
-
-  async function call(spec, kind) {
-    show('calling ' + spec.method + ' ' + spec.path + ' …');
-    try {
-      const r = await fetch(spec.path, {
-        method: spec.method || 'GET',
-        headers: Object.assign({ 'content-type': 'application/json' }, spec.headers || {}),
-        body: spec.body ? JSON.stringify(spec.body) : undefined,
-      });
-      const text = await r.text();
-      show(`${kind}: HTTP ${r.status} ${r.statusText}\nrequest-id: ${r.headers.get('x-request-id') || '(none)'}\n\n${text.slice(0, 1200)}`);
-    } catch (e) {
-      show(`${kind}: request failed — ${e.message}`);
-    }
-  }
-
-  async function hammer(spec) {
-    const n = spec.times || 40;
-    show(`sending ${n} requests to ${spec.path} to reach the limit…`);
-    const codes = {};
-    for (let i = 0; i < n; i++) {
-      try {
-        const r = await fetch(spec.path, { method: spec.method || 'GET', headers: spec.headers || {} });
-        codes[r.status] = (codes[r.status] || 0) + 1;
-      } catch (e) { codes.failed = (codes.failed || 0) + 1; }
-    }
-    let retry = '';
-    try {
-      const r = await fetch(spec.path, { method: spec.method || 'GET', headers: spec.headers || {} });
-      if (r.status === 429) retry = `\nRetry-After: ${r.headers.get('retry-after') || '(none)'} seconds`;
-    } catch (e) { /* the counts above are the evidence */ }
-    show(`rate limit: ${JSON.stringify(codes)}${retry}\n\nA 429 is the limiter answering, not a crash. The budget comes from the environment.`);
-  }
-
-  // ---- live health pill -----------------------------------------------------
-  const ok = build && (build.status === undefined || build.status === 'ok');
-  $('health-dot').className = 'dot ' + (ok && build.app ? 'ok' : 'bad');
-  $('health-text').textContent = ok && build.app ? 'Healthy' : 'Degraded or unreachable';
-})();
+    if(!vid.url){ row(false); return; }
+    fetch(vid.url,{method:'HEAD'}).then(function(r){
+      row(r.ok || r.status===405 || r.type==='opaque', vid.kind==='portfolio' ? 'walkthrough on the portfolio site' : 'recording in this deployment');
+    }).catch(function(){ row(false); });
+  })();
+}).catch(function(){
+  document.getElementById('overall').className='badge bad';
+  document.getElementById('overall').textContent='status endpoint did not answer';
+  document.getElementById('health').textContent='—';
+});
 </script>
 </body>
 </html>

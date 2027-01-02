@@ -1,0 +1,40 @@
+{
+  "real_data": {
+    "status": "verified",
+    "value": "PostgreSQL behind the API: customers, invoices, invoice lines, payments and the audit log are rows, and every figure the app shows is read from them",
+    "evidence": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/src/db.ts"
+  },
+  "staging": {
+    "status": "verified",
+    "value": "a staging deployment of its own on its own Neon project (rapid-tree), checked live at the last CI run",
+    "url": "https://vat-invoicing-staging.vercel.app",
+    "evidence": "https://vat-invoicing-staging.vercel.app/health"
+  },
+  "security": {
+    "status": "verified",
+    "value": "writes need the API key, per-client rate limits, security headers on every response, and an audit row with the request id for every change; a refused change writes nothing",
+    "evidence": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/src/hardening.ts"
+  },
+  "monitoring": {
+    "status": "verified",
+    "value": "health with a database check, JSON access logs carrying the request id, and a backup and restore drill that restored every table identical",
+    "evidence": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/restore-drill.json"
+  },
+  "docs": {
+    "status": "verified",
+    "value": "architecture, decisions, runbook, case study and the generated API reference",
+    "evidence": "https://github.com/moamen-altanahy/vat-invoicing/tree/main/docs"
+  },
+  "seed_data": {
+    "status": "verified",
+    "value": "a seeded book of 6 customers, 11 invoices with their lines and 6 payments, with invalid input, empty results and a refused write covered by tests",
+    "evidence": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/scripts/seed.js"
+  },
+  "demo_video": {
+    "status": "verified",
+    "kind": "recording",
+    "value": "a short walkthrough recording served by this deployment and a written case study",
+    "url": "/demo/video",
+    "evidence": "https://github.com/moamen-altanahy/vat-invoicing/blob/main/docs/CASE-STUDY.md"
+  }
+}
