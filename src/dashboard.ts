@@ -532,7 +532,7 @@ export const PAGE = String.raw`<!doctype html>
       <div class="pb"><span class="v" id="pPct">0%</span><span class="u">of invoiced</span></div>
       <div class="pn">
         <div><b id="pCollected">—</b><span>Collected</span></div>
-        <div><b id="pInvoiced">—</b><span>Invoiced</span></div>
+        <div><b id="pInvoiced">—</b><span id="pInvoicedLabel">Invoiced</span></div>
         <div><b id="pOutstanding">—</b><span>Outstanding</span></div>
         <div><b id="pVat">—</b><span id="pVatLabel">VAT</span></div>
       </div>
@@ -543,13 +543,13 @@ export const PAGE = String.raw`<!doctype html>
     </aside>
   </main>
   <section class="card" style="margin-top:16px">
-    <div class="crumb" style="margin-bottom:6px">Open invoices, largest balance first</div>
+    <div class="crumb" id="listCrumb" style="margin-bottom:6px">Open invoices, largest balance first</div>
     <div style="overflow:auto"><table id="tbl"><thead></thead><tbody></tbody></table></div>
   </section>
   <footer>
     <div><b style="display:block;color:var(--ink)">Moamen Altanahy</b>Invoicing and collections · 14% VAT · partial payments
       <div id="dataNote" style="margin-top:4px;color:#5f7c72"></div></div>
-    <div><a href="/">The app</a> · <a href="/status">System status</a> · <a href="/api/dash/powerbi/fact_invoices.csv">Power BI export</a></div>
+    <div><a href="/" id="footApp">The app</a> · <a href="/status" id="footStatus">System status</a> · <a href="/api/dash/powerbi/fact_invoices.csv" id="footPbi">Power BI export</a></div>
   </footer>
 </div>
 <script>
@@ -565,14 +565,24 @@ export const PAGE = String.raw`<!doctype html>
         changeOn:"Change on last month",largest:"Largest lines",over:"over",left:"still open",
         tabCustomer:"Customer",tabBucket:"Aging",tabMonth:"Month",tabStatus:"Status",
         behind:"Still open",ahead:"Collected above invoiced",onTarget:"Fully collected",
-        periods:"Month by month",gold:"collected against invoiced"},
+        periods:"Month by month",gold:"collected against invoiced",
+        invLabel:"Invoiced",openList:"Open invoices, largest balance first",
+        capCollected:"collected of",capInvoiced:"invoiced",
+        thInvoice:"Invoice",thCustomer:"Customer",thIssued:"Issued",thDue:"Due",thBucket:"Bucket",
+        thTotal:"Total",thPaid:"Paid",thBalance:"Balance",emptyList:"No invoices for this selection.",
+        footApp:"The app",footStatus:"System status",footPbi:"Power BI export"},
     ar:{of:"من المفوتر",collected:"المحصّل",whole:"كل الفواتير",actual:"المحصّل",target:"المفوتر",
         gap:"المتبقي",growth:"التغير عن الشهر السابق",search:"ابحث في الشجرة",reset:"إعادة",replay:"إعادة العرض",
         levels:"المستويات",best:"الأفضل",worst:"الأضعف",bestIs:"أفضل بند هو",worstIs:"وأضعف بند هو",
         changeOn:"التغير عن الشهر السابق",largest:"أكبر البنود",over:"زيادة",left:"متبقٍ",
         tabCustomer:"العميل",tabBucket:"التقادم",tabMonth:"الشهر",tabStatus:"الحالة",
         behind:"المتبقي",ahead:"المحصّل أعلى من المفوتر",onTarget:"محصّل بالكامل",
-        periods:"الشهر بالشهر",gold:"المحصّل مقابل المفوتر"}
+        periods:"الشهر بالشهر",gold:"المحصّل مقابل المفوتر",
+        invLabel:"المفوتر",openList:"الفواتير المفتوحة، الأكبر رصيدًا أولاً",
+        capCollected:"محصّل من",capInvoiced:"مفوتر",
+        thInvoice:"الفاتورة",thCustomer:"العميل",thIssued:"تاريخ الإصدار",thDue:"الاستحقاق",thBucket:"التقادم",
+        thTotal:"الإجمالي",thPaid:"المدفوع",thBalance:"المتبقي",emptyList:"مفيش فواتير في الاختيار ده.",
+        footApp:"التطبيق",footStatus:"حالة النظام",footPbi:"تصدير Power BI"}
   };
   function t(k){return (T[LANG]&&T[LANG][k])||k;}
   function digits(v){var s=String(v);if(LANG!=="ar")return s;return s.replace(/[0-9]/g,function(d){return "٠١٢٣٤٥٦٧٨٩"[+d];}).replace(/\./g,"٫");}
@@ -780,14 +790,14 @@ export const PAGE = String.raw`<!doctype html>
     var open=n.target-n.actual;
     el("statusLine").innerHTML=Math.abs(open)<1?t("onTarget"):(t("behind")+" <b>"+money(open)+"</b>");
     el("gAmount").textContent=money(n.actual);
-    el("gCap").textContent=money(n.actual)+" collected of "+money(n.target)+" invoiced";
+    el("gCap").textContent=money(n.actual)+" "+t("capCollected")+" "+money(n.target)+" "+t("capInvoiced");
   }
   function loadTrend(){
     var n=S.sel||S.tree.root;
     return get("/api/dash/trend"+baseQuery()+filterQs(n)).then(function(res){S.trend=res.rows;});
   }
   function renderTable(){
-    var h=["Invoice","Customer","Issued","Due","Bucket","Total","Paid","Balance"];
+    var h=["thInvoice","thCustomer","thIssued","thDue","thBucket","thTotal","thPaid","thBalance"].map(t);
     el("tbl").querySelector("thead").innerHTML="<tr>"+h.map(function(x){return "<th>"+x+"</th>";}).join("")+"</tr>";
     el("tbl").querySelector("tbody").innerHTML=(S.invoices||[]).map(function(x){
       return "<tr><td>"+esc(x.number)+"</td><td>"+esc(x.customer)+"</td><td>"+esc(x.issue_date)+"</td><td>"+esc(x.due_date)+"</td><td>"+esc(x.bucket)+"</td><td class=n>"+money(x.total)+"</td><td class=n>"+money(x.paid)+"</td><td class=n>"+money(x.balance)+"</td></tr>";
@@ -831,6 +841,12 @@ export const PAGE = String.raw`<!doctype html>
     el("lang-en").classList.toggle("on",LANG==="en");
     el("lang-ar").classList.toggle("on",LANG==="ar");
     el("gof").textContent=t("of");
+    el("pInvoicedLabel").textContent=t("invLabel");
+    el("listCrumb").textContent=t("openList");
+    el("footApp").textContent=t("footApp");
+    el("footStatus").textContent=t("footStatus");
+    el("footPbi").textContent=t("footPbi");
+    if(S.invoices&&S.invoices.length!==undefined)renderTable();
     el("q").placeholder=t("search");
     el("reset").textContent=t("reset");
     el("replay").textContent=t("replay");
