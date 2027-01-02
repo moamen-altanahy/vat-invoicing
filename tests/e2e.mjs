@@ -61,7 +61,11 @@ await check('status.json is served and is valid JSON', async () => {
 await check('the status page renders', async () => {
     const r = await get('/status', { accept: 'text/html' });
     assert(r.status === 200, `status ${r.status}`);
-    assert(/Production status/i.test(r.text), 'page title missing');
+    assert(/Nine sections, one per production item/.test(r.text), 'the nine-section page is missing');
+    assert((r.text.match(/box\.appendChild\(section\(/g) || []).length === 9, 'the page does not draw nine sections');
+    const payload = await get('/api/status');
+    assert(payload.status === 200, `the status payload answered ${payload.status}`);
+    assert(/"numbersSource"/.test(payload.text), 'the status payload is empty');
 });
 
 await check('security headers are set', async () => {

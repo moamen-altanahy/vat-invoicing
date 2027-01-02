@@ -3,7 +3,6 @@ import pg from 'pg';
 pg.types.setTypeParser(1082, (v) => v);
 pg.types.setTypeParser(20, (v) => Number(v));
 pg.types.setTypeParser(1700, (v) => Number(v));
-
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS audit (
   id SERIAL PRIMARY KEY,
@@ -78,38 +77,59 @@ BEGIN
   END IF;
 END $$;
 `;
-
-const CONNECTION_ERRORS = new Set(['ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN', '57P01', '57P02', '57P03', '08000', '08003', '08006']);
-const isConnErr = (e) => !!e && (CONNECTION_ERRORS.has(e.code) || /terminat|timeout|connect/i.test(e.message || ''));
+const CONNECTION_ERRORS = new Set([
+    'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', 'EAI_AGAIN',
+    '57P01', '57P02', '57P03', '08000', '08003', '08006',
+]);
+const isConnErr = (e) => {
+    const err = e;
+    return !!err && (CONNECTION_ERRORS.has(err.code ?? '') || /terminat|timeout|connect/i.test(err.message ?? ''));
+};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
 // A hosted PostgreSQL can sleep when idle and refuse the first connection after a pause,
 // so every query and every pooled connection retries a couple of times before failing.
 export function makePool(connectionString, { max = 5 } = {}) {
-  const pool = new pg.Pool({ connectionString, max, connectionTimeoutMillis: 8000, idleTimeoutMillis: 10000 });
-  pool.on('error', (e) => console.error('idle db client error:', e.message)); // e.g. DB stopped during shutdown
-  const rawQuery = pool.query.bind(pool);
-  pool.query = async (...args) => {
-    let lastErr;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try { return await rawQuery(...args); } catch (e) { lastErr = e; if (!isConnErr(e)) throw e; await sleep(200 * (attempt + 1)); }
-    }
-    throw lastErr;
-  };
-  const rawConnect = pool.connect.bind(pool);
-  // Keep the callback form intact: pg's own Pool.query uses it internally.
-  pool.connect = (cb) => {
-    if (typeof cb === 'function') return rawConnect(cb);
-    return (async () => {
-      let lastErr;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        try { return await rawConnect(); } catch (e) { lastErr = e; if (!isConnErr(e)) throw e; await sleep(200 * (attempt + 1)); }
-      }
-      throw lastErr;
-    })();
-  };
-  return pool;
+    const pool = new pg.Pool({ connectionString, max, connectionTimeoutMillis: 8000, idleTimeoutMillis: 10000 });
+    pool.on('error', (e) => console.error('idle db client error:', e.message)); // e.g. DB stopped during shutdown
+    const rawQuery = pool.query.bind(pool);
+    pool.query = async (...args) => {
+        let lastErr;
+        for (let attempt = 0; attempt < 3; attempt++) {
+            try {
+                return await rawQuery(...args);
+            }
+            catch (e) {
+                lastErr = e;
+                if (!isConnErr(e))
+                    throw e;
+                await sleep(200 * (attempt + 1));
+            }
+        }
+        throw lastErr;
+    };
+    const rawConnect = pool.connect.bind(pool);
+    // Keep the callback form intact: pg's own Pool.query uses it internally.
+    pool.connect = (cb) => {
+        if (typeof cb === 'function')
+            return rawConnect(cb);
+        return (async () => {
+            let lastErr;
+            for (let attempt = 0; attempt < 3; attempt++) {
+                try {
+                    return await rawConnect();
+                }
+                catch (e) {
+                    lastErr = e;
+                    if (!isConnErr(e))
+                        throw e;
+                    await sleep(200 * (attempt + 1));
+                }
+            }
+            throw lastErr;
+        })();
+    };
+    return pool;
 }
 export async function migrate(pool) {
-  await pool.query(SCHEMA);
+    await pool.query(SCHEMA);
 }

@@ -5,7 +5,7 @@
 </head>
   <body><div id="root"></div><style id="upgrade-badge-pad">body{padding-bottom:56px}</style><script id="upgrade-badge">(function(){
 if (window.__upgradeBadgeLoaded) return; window.__upgradeBadgeLoaded = true;
-var CFG = {"title": "What changed in this app", "sub": "Upgraded on four axes. Everything below is running in the app you are looking at.", "tests": "21 → 30", "axes": [{"title": "Error handling", "points": ["Every response carries a request id, and errors come back as one JSON shape.", "Wrong method, wrong content type and oversized bodies are 405, 415 and 413 instead of a crash.", "Database errors are mapped to 400 or 409 rather than a 500."]}, {"title": "Permissions and security", "points": ["Security headers on every response: nosniff, frame-deny, referrer-policy, HSTS.", "Request bodies are validated before they reach the database."]}, {"title": "Performance with larger data", "points": ["List endpoints take limit and offset and return X-Total-Count, so a client can page.", "Payments are joined in one grouped query instead of one query per invoice.", "Indexes on the columns the lists filter by."]}, {"title": "Reliable tests", "points": ["The suite grew from 21 to 30, covering the error envelope, paging, the payment totals and the headers."]}], "meta": "Checked on the live URL after the deploy."};
+var CFG = {"title": "What changed in this app", "sub": "Upgraded on four axes. Everything below is running in the app you are looking at.", "axes": [{"title": "Error handling", "points": ["Every response carries a request id, and errors come back as one JSON shape.", "Wrong method, wrong content type and oversized bodies are 405, 415 and 413 instead of a crash.", "Database errors are mapped to 400 or 409 rather than a 500."]}, {"title": "Permissions and security", "points": ["Security headers on every response: nosniff, frame-deny, referrer-policy, HSTS.", "Request bodies are validated before they reach the database."]}, {"title": "Performance with larger data", "points": ["List endpoints take limit and offset and return X-Total-Count, so a client can page.", "Payments are joined in one grouped query instead of one query per invoice.", "Indexes on the columns the lists filter by."]}, {"title": "Reliable tests", "points": ["The suite grew from 21 to 30, covering the error envelope, paging, the payment totals and the headers."]}], "meta": "Checked on the live URL after the deploy."};
 var host = document.createElement('div');
 host.setAttribute('data-upgrade-badge','1');
 host.style.cssText = 'position:fixed;z-index:2147483000;inset-inline-start:12px;bottom:12px;';
@@ -31,7 +31,7 @@ var style = document.createElement('style'); style.textContent = css;
 var btn = document.createElement('button');
 btn.className='pill'; btn.type='button';
 btn.setAttribute('aria-haspopup','dialog');
-btn.innerHTML = '<span class="dot"></span>v2 &middot; '+CFG.tests+' tests &middot; what changed';
+btn.innerHTML = '<span class="dot"></span>v2 &middot; what changed';
 var wrap = document.createElement('div'); wrap.className='wrap';
 var panel = document.createElement('div'); panel.className='panel'; panel.setAttribute('role','dialog'); panel.setAttribute('aria-modal','true');
 var axes = CFG.axes.map(function(a){ return '<div class="axis"><b>'+a.title+'</b><ul>'+a.points.map(function(p){return '<li>'+p+'</li>';}).join('')+'</ul></div>'; }).join('');
@@ -44,6 +44,10 @@ panel.querySelector('.close').addEventListener('click', close);
 wrap.addEventListener('click', function(e){ if (e.target === wrap) close(); });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && wrap.getAttribute('data-open') === '1') close(); });
 (document.body || document.documentElement).appendChild(host);
+fetch('/status.json',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(d){var t=d&&(d.tests||(d.ci&&d.ci.tests)); if(!t||!t.total) return;btn.innerHTML='<span class="dot"></span>v2 &middot; '+t.total+' tests &middot; what changed';var sub=String(CFG.sub||'').replace(/\b\d+\s+automated tests/,'automated tests').replace(/automated tests/,t.total+' automated tests');if(sub!==CFG.sub){CFG.sub=sub;var el=panel.querySelector('.sub');if(el)el.textContent=sub;}}).catch(function(){});
 })();</script>
-</body>
+<div id="footer-badge" hidden style="text-align:center;font-size:12px;line-height:1.5;color:#52636d;padding:16px 12px 20px;font-family:'Segoe UI',Tahoma,Arial,sans-serif"></div>
+<script id="footer-badge-script">(function(){var e=document.getElementById('footer-badge');if(!e)return;
+function put(s){if(!s)return false;var t=s.tests&&typeof s.tests.total==='number'?s.tests.total:null;var c=s.coverage?(s.coverage.lines!=null?s.coverage.lines:s.coverage.statements):null;if(t==null&&c==null)return false;var p=[];if(t!=null)p.push(t+' tests');if(c!=null)p.push((Math.round(c*10)/10)+'% coverage');e.textContent=p.join(' \u00b7 ');e.hidden=false;return true;}
+fetch('/status.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(s){if(put(s))return;throw 0;}).catch(function(){fetch('/api/status',{cache:'no-store'}).then(function(r){return r.ok?r.json():null;}).then(function(s){put(s);}).catch(function(){});});})();</script></body>
 </html>

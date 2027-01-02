@@ -1,7 +1,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './helpers.js';
-import { addDays } from '../src/service.js';
+import { addDays } from '../dist/service.js';
 
 process.env.AUDIT_KEY = process.env.AUDIT_KEY || 'test-audit-key';
 

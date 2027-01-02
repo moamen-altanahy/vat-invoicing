@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makePool, migrate } from '../src/db.js';
-import { startEmbedded } from '../src/embedded.js';
-import { makeApp } from '../src/app.js';
+import { makePool, migrate } from '../dist/db.js';
+import { startEmbedded } from '../dist/embedded.js';
+import { makeApp } from '../dist/app.js';
 
 export async function setup() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inv-test-'));

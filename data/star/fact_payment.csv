@@ -1,0 +1,7 @@
+payment_id,invoice_id,customer_id,date_key,method,amount_cents
+1,1,1,2026-09-22,bank_transfer,1345200
+2,4,2,2026-12-01,bank_transfer,513000
+3,5,3,2026-11-21,bank_transfer,1282500
+4,5,3,2026-12-21,bank_transfer,1282500
+5,7,4,2026-11-01,bank_transfer,3192000
+6,11,6,2026-09-02,bank_transfer,2052000
